@@ -1,6 +1,5 @@
-"""Builds and runs the headless LVGL 8.4 renderer, then composes circular PNG previews."""
+"""Builds and runs the headless LVGL 8.4 renderer across all supported board targets."""
 
-import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -12,16 +11,9 @@ LVGL_DIR = ROOT / ".pio" / "libdeps" / "waveshare_esp32s3_146" / "lvgl"
 OUT_DIR = ROOT / "docs" / "assets"
 
 
-def compile_renderer(build_dir: Path) -> Path:
+def compile_lvgl_c(lvgl_obj_dir: Path) -> list[Path]:
+    lvgl_obj_dir.mkdir(parents=True, exist_ok=True)
     c_files = sorted((LVGL_DIR / "src").rglob("*.c"))
-    cpp_files = [
-        ROOT / "tools" / "lvgl_preview" / "render_screens.cpp",
-        ROOT / "tools" / "lvgl_preview" / "stubs.cpp",
-        ROOT / "src" / "ui" / "ui_manager.cpp",
-        ROOT / "src" / "ui" / "screen_nav.cpp",
-        ROOT / "src" / "ui" / "screen_stage.cpp",
-        ROOT / "src" / "ui" / "screen_timer.cpp",
-    ]
     inc_flags = [
         "-DLV_CONF_INCLUDE_SIMPLE",
         f"-I{ROOT / 'tools' / 'lvgl_preview' / 'stubs'}",
@@ -32,11 +24,34 @@ def compile_renderer(build_dir: Path) -> Path:
     ]
     objs = []
     for src in c_files:
-        obj = build_dir / (src.stem + "_" + str(abs(hash(src)))[:6] + ".o")
+        obj = lvgl_obj_dir / (src.stem + "_" + str(abs(hash(src)))[:6] + ".o")
         objs.append(obj)
         if not obj.exists():
             subprocess.check_call(["cc", "-O2", "-c", *inc_flags, str(src), "-o", str(obj)])
+    return objs
 
+
+def compile_renderer(build_dir: Path, lvgl_objs: list[Path], board_macro: str) -> Path:
+    build_dir.mkdir(parents=True, exist_ok=True)
+    cpp_files = [
+        ROOT / "tools" / "lvgl_preview" / "render_screens.cpp",
+        ROOT / "tools" / "lvgl_preview" / "stubs.cpp",
+        ROOT / "src" / "ui" / "ui_manager.cpp",
+        ROOT / "src" / "ui" / "screen_nav.cpp",
+        ROOT / "src" / "ui" / "screen_stage.cpp",
+        ROOT / "src" / "ui" / "screen_timer.cpp",
+        ROOT / "src" / "ui" / "screen_device.cpp",
+    ]
+    inc_flags = [
+        f"-D{board_macro}",
+        "-DLV_CONF_INCLUDE_SIMPLE",
+        f"-I{ROOT / 'tools' / 'lvgl_preview' / 'stubs'}",
+        f"-I{ROOT / 'include'}",
+        f"-I{ROOT / 'src'}",
+        f"-I{LVGL_DIR}",
+        f"-I{LVGL_DIR / 'src'}",
+    ]
+    objs = list(lvgl_objs)
     for src in cpp_files:
         obj = build_dir / (src.stem + "_cpp.o")
         objs.append(obj)
@@ -47,7 +62,7 @@ def compile_renderer(build_dir: Path) -> Path:
     return exe
 
 
-def make_circular_badge(ppm_path: Path, png_path: Path) -> Image.Image:
+def make_circular_badge(ppm_path: Path, png_path: Path | None = None) -> Image.Image:
     raw = Image.open(ppm_path).convert("RGBA")
     size = raw.size[0]
     mask = Image.new("L", (size, size), 0)
@@ -58,28 +73,42 @@ def make_circular_badge(ppm_path: Path, png_path: Path) -> Image.Image:
     draw_o = ImageDraw.Draw(out)
     draw_o.ellipse((0, 0, size + 15, size + 15), fill=(26, 30, 38, 255), outline=(64, 72, 86, 255), width=3)
     out.paste(raw, (8, 8), mask)
-    out.save(png_path)
+    if png_path is not None:
+        out.save(png_path)
     return out
 
 
-def compose_triptych(cards: list[tuple[Image.Image, str, str]], out_path: Path) -> None:
-    w, h = 1420, 560
+def compose_strip(cards: list[tuple[Image.Image, str, str]], out_path: Path, header_note: str | None = None) -> None:
+    card_w = cards[0][0].width
+    gap = 28
+    margin_x = 36
+    top_pad = 44 if header_note else 28
+    bottom_pad = 92
+    w = margin_x * 2 + len(cards) * card_w + (len(cards) - 1) * gap
+    h = top_pad + cards[0][0].height + bottom_pad
+
     canvas = Image.new("RGBA", (w, h), (15, 20, 30, 255))
     draw = ImageDraw.Draw(canvas)
 
     try:
-        font_title = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 24)
-        font_sub = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 18)
+        font_header = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 20)
+        font_title = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 22)
+        font_sub = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 16)
     except Exception:
+        font_header = ImageFont.load_default()
         font_title = ImageFont.load_default()
         font_sub = ImageFont.load_default()
 
-    xs = [46, 496, 946]
-    for (img, title, sub), x in zip(cards, xs):
-        canvas.paste(img, (x, 28), img)
+    if header_note:
+        draw.text((w // 2, 14), header_note, fill=(56, 189, 248, 255), font=font_header, anchor="mt")
+
+    for idx, (img, title, sub) in enumerate(cards):
+        x = margin_x + idx * (card_w + gap)
+        canvas.paste(img, (x, top_pad), img)
         cx = x + img.width // 2
-        draw.text((cx, 476), title, fill=(248, 250, 252, 255), font=font_title, anchor="mt")
-        draw.text((cx, 510), sub, fill=(148, 163, 184, 255), font=font_sub, anchor="mt")
+        ty = top_pad + img.height + 16
+        draw.text((cx, ty), title, fill=(248, 250, 252, 255), font=font_title, anchor="mt")
+        draw.text((cx, ty + 32), sub, fill=(148, 163, 184, 255), font=font_sub, anchor="mt")
 
     canvas.convert("RGB").save(out_path)
 
@@ -88,20 +117,61 @@ def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
-        exe = compile_renderer(tmp_path)
-        subprocess.check_call([str(exe), str(tmp_path)])
+        lvgl_objs = compile_lvgl_c(tmp_path / "lvgl")
 
-        c1 = make_circular_badge(tmp_path / "screen1_nav.ppm", OUT_DIR / "screen1_nav.png")
-        c2 = make_circular_badge(tmp_path / "screen2_stage.ppm", OUT_DIR / "screen2_stage.png")
-        c3 = make_circular_badge(tmp_path / "screen3_timer.ppm", OUT_DIR / "screen3_timer.png")
-        compose_triptych(
+        # 1. Waveshare 1.46" (412x412, 3 screens)
+        dir_146 = tmp_path / "b146"
+        exe_146 = compile_renderer(dir_146, lvgl_objs, "KAIROS_BOARD_WAVESHARE_146")
+        subprocess.check_call([str(exe_146), str(dir_146)])
+        c1 = make_circular_badge(dir_146 / "screen1_nav.ppm", OUT_DIR / "screen1_nav.png")
+        c2 = make_circular_badge(dir_146 / "screen2_stage.ppm", OUT_DIR / "screen2_stage.png")
+        c3 = make_circular_badge(dir_146 / "screen3_timer.ppm", OUT_DIR / "screen3_timer.png")
+        compose_strip(
             [
-                (c1, "Pantalla 1: Navegación principal", "4 arcos + SPACE (avance)"),
-                (c2, "Pantalla 2: Control de escenario", "ESC · B · HOME · F + ENTER"),
-                (c3, "Pantalla 3: Cronómetro", "MM:SS · PLAY/STOP · +1/+2/+5 min"),
+                (c1, "Pantalla 1: Navegación", "4 arcos + SPACE (avance)"),
+                (c2, "Pantalla 2: Escenario", "ESC · B · HOME · F + ENTER"),
+                (c3, "Pantalla 3: Cronómetro", "MM:SS · PLAY/STOP · +1/+2/+5m"),
             ],
             OUT_DIR / "screens_preview.png",
+            "Waveshare ESP32-S3-Touch-LCD-1.46 (412×412 IPS)",
         )
+
+        # 2. Waveshare 1.28" (240x240, 3 screens)
+        dir_128 = tmp_path / "b128"
+        exe_128 = compile_renderer(dir_128, lvgl_objs, "KAIROS_BOARD_WAVESHARE_128")
+        subprocess.check_call([str(exe_128), str(dir_128)])
+        s1_128 = make_circular_badge(dir_128 / "screen1_nav.ppm")
+        s2_128 = make_circular_badge(dir_128 / "screen2_stage.ppm")
+        s3_128 = make_circular_badge(dir_128 / "screen3_timer.ppm")
+        compose_strip(
+            [
+                (s1_128, "1. Radial Nav", "4 arcs + SPACE"),
+                (s2_128, "2. Stage Control", "ESC · B · HOME · F"),
+                (s3_128, "3. Stage Timer", "MM:SS · +1/+2/+5m"),
+            ],
+            OUT_DIR / "screens_preview_128.png",
+            "Waveshare ESP32-S3-Touch-LCD-1.28 (240×240 IPS)",
+        )
+
+        # 3. M5Stack StopWatch C152 (468x468, 4 screens)
+        dir_c152 = tmp_path / "c152"
+        exe_c152 = compile_renderer(dir_c152, lvgl_objs, "KAIROS_BOARD_M5STACK_C152")
+        subprocess.check_call([str(exe_c152), str(dir_c152)])
+        m1 = make_circular_badge(dir_c152 / "screen1_nav.ppm")
+        m2 = make_circular_badge(dir_c152 / "screen2_stage.ppm")
+        m3 = make_circular_badge(dir_c152 / "screen3_timer.ppm")
+        m4 = make_circular_badge(dir_c152 / "screen4_device.ppm", OUT_DIR / "screen4_device_c152.png")
+        compose_strip(
+            [
+                (m1, "1. Radial Nav", "4 arcs + SPACE + BtnA/BtnB"),
+                (m2, "2. Stage Control", "ESC · B · HOME · F + ENTER"),
+                (m3, "3. Timer + RTC", "MM:SS · Clock & End Time"),
+                (m4, "4. Device & Power", "Charge · IMU · Lock · Mic · Off"),
+            ],
+            OUT_DIR / "screens_preview_c152.png",
+            "M5Stack StopWatch C152 (468×468 AMOLED)",
+        )
+
     print("Generated LVGL previews in", OUT_DIR)
 
 

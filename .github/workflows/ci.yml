@@ -36,11 +36,13 @@ jobs:
         run: |
           pio pkg install -e waveshare_esp32s3_146
           pio pkg install -e waveshare_esp32s3_128
+          pio pkg install -e m5stack_stopwatch_c152
 
-      - name: Run cppcheck static analysis (1.46 & 1.28)
+      - name: Run cppcheck static analysis (1.46, 1.28 & M5Stack C152)
         run: |
           pio check -e waveshare_esp32s3_146 --skip-packages --fail-on-defect=low --fail-on-defect=medium --fail-on-defect=high
           pio check -e waveshare_esp32s3_128 --skip-packages --fail-on-defect=low --fail-on-defect=medium --fail-on-defect=high
+          pio check -e m5stack_stopwatch_c152 --skip-packages --fail-on-defect=low --fail-on-defect=medium --fail-on-defect=high
 
   build-firmware:
     name: Build ESP32-S3 Firmware
@@ -65,10 +67,11 @@ jobs:
       - name: Install PlatformIO
         run: pip install --upgrade platformio
 
-      - name: Compile firmware (waveshare_esp32s3_146 & waveshare_esp32s3_128)
+      - name: Compile firmware (waveshare_esp32s3_146, waveshare_esp32s3_128 & m5stack_stopwatch_c152)
         run: |
           pio run -e waveshare_esp32s3_146
           pio run -e waveshare_esp32s3_128
+          pio run -e m5stack_stopwatch_c152
 
       - name: Upload firmware artifacts
         uses: actions/upload-artifact@v7
@@ -77,3 +80,4 @@ jobs:
           path: |
             .pio/build/waveshare_esp32s3_146/firmware.bin
             .pio/build/waveshare_esp32s3_128/firmware.bin
+            .pio/build/m5stack_stopwatch_c152/firmware.bin

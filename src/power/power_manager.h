@@ -4,14 +4,15 @@
 #include <stdint.h>
 
 /**
- * Manages LiPo battery ADC sampling, 10 s idle PWM auto-dimming (15%),
- * and 15 min idle + disconnected BLE Deep Sleep with physical PWR button wakeup.
+ * Manages LiPo battery sampling, 10 s idle auto-dimming (or AMOLED Stage Glance mode),
+ * and 15 min idle + disconnected BLE Deep Sleep with physical button wakeup.
  */
 namespace PowerManager {
 
 void begin();
 void update(bool bleConnected);
 void notifyTouchActivity();
+bool isDimmed();
 uint8_t getBatteryPercent();
 uint16_t getBatteryMillivolts();
 [[noreturn]] void enterDeepSleep();

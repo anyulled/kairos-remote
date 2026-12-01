@@ -49,6 +49,30 @@ constexpr ArcSpec kArcs[] = {
     {NavZone::ARC_RIGHT, 318,  42, 0x123E3B, 0x059669, 0x34D399,
      LV_SYMBOL_RIGHT, "RIGHT", 82, -8,   82,   8,    0},
 };
+#elif defined(KAIROS_BOARD_M5STACK_C152)
+constexpr uint16_t NAV_OUTER_ARC_SIZE = 458;
+constexpr uint16_t NAV_OUTER_ARC_WIDTH = 134;
+constexpr uint16_t NAV_RIM_ARC_SIZE = 460;
+constexpr uint16_t NAV_RIM_ARC_WIDTH = 8;
+constexpr lv_coord_t NAV_CENTER_SIZE = 176;
+constexpr lv_coord_t NAV_CENTER_BORDER = 3;
+constexpr lv_coord_t NAV_CENTER_OUTLINE = 6;
+constexpr lv_coord_t NAV_SWIPE_OFF_Y = -20;
+constexpr int16_t NAV_TOUCH_CENTER = 234;
+constexpr int16_t NAV_TOUCH_CENTER_R = 96;
+constexpr int16_t NAV_TOUCH_INNER_R = 108;
+constexpr int16_t NAV_TOUCH_OUTER_R = 234;
+
+constexpr ArcSpec kArcs[] = {
+    {NavZone::ARC_UP,    228, 312, 0x17385B, 0x2563EB, 0x3B82F6,
+     LV_SYMBOL_UP, "UP",       0, -168,    0, -138,    0},
+    {NavZone::ARC_DOWN,   48, 132, 0x152D46, 0x0D9488, 0x2DD4BF,
+     LV_SYMBOL_DOWN, "DOWN",   0,  166,    0,  136,    0},
+    {NavZone::ARC_LEFT,  138, 222, 0x17385B, 0x2563EB, 0x3B82F6,
+     LV_SYMBOL_LEFT, "LEFT", -162, -16, -162,   14,    0},
+    {NavZone::ARC_RIGHT, 318,  42, 0x123E3B, 0x059669, 0x34D399,
+     LV_SYMBOL_RIGHT, "RIGHT", 162, -16,  162,  14,    0},
+};
 #else
 constexpr uint16_t NAV_OUTER_ARC_SIZE = 404;
 constexpr uint16_t NAV_OUTER_ARC_WIDTH = 118;
@@ -167,6 +191,12 @@ void create(lv_obj_t *parent) {
     const lv_font_t *spaceFont = &lv_font_montserrat_14;
     const lv_font_t *subFont = &lv_font_montserrat_10;
     const lv_font_t *swipeFont = &lv_font_montserrat_10;
+#elif defined(KAIROS_BOARD_M5STACK_C152)
+    const lv_font_t *symFont = &lv_font_montserrat_22;
+    const lv_font_t *txtFont = &lv_font_montserrat_20;
+    const lv_font_t *spaceFont = &lv_font_montserrat_28;
+    const lv_font_t *subFont = &lv_font_montserrat_16;
+    const lv_font_t *swipeFont = &lv_font_montserrat_14;
 #else
     const lv_font_t *symFont = &lv_font_montserrat_20;
     const lv_font_t *txtFont = &lv_font_montserrat_18;

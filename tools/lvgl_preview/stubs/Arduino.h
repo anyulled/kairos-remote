@@ -8,6 +8,7 @@ extern "C" {
 #endif
 
 uint32_t millis(void);
+void delay(uint32_t ms);
 
 #ifdef __cplusplus
 }

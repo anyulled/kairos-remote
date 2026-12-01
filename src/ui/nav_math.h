@@ -124,6 +124,35 @@ inline void formatTimerMMSS(uint32_t totalSeconds, char *buf, size_t bufSize) {
     snprintf(buf, bufSize, "%02lu:%02lu", static_cast<unsigned long>(mins), static_cast<unsigned long>(secs));
 }
 
+/**
+ * Formats wall-clock time as HH:MM (24-hour, modulo 24h/60m).
+ */
+inline void formatClockHHMM(uint8_t hour, uint8_t minute, char *buf, size_t bufSize) {
+    if (!buf || bufSize < 6) {
+        return;
+    }
+    snprintf(buf, bufSize, "%02u:%02u",
+             static_cast<unsigned>(hour % 24U),
+             static_cast<unsigned>(minute % 60U));
+}
+
+/**
+ * Computes projected talk end time (HH:MM) given current HH:MM and remaining seconds.
+ */
+inline void formatEndTimeHHMM(uint8_t curHour, uint8_t curMinute, uint32_t remainingSeconds,
+                              char *buf, size_t bufSize) {
+    if (!buf || bufSize < 6) {
+        return;
+    }
+    const uint32_t addMins = (remainingSeconds + 59U) / 60U;
+    const uint32_t baseMins = static_cast<uint32_t>(curHour % 24U) * 60U +
+                              static_cast<uint32_t>(curMinute % 60U);
+    const uint32_t endTotalMins = (baseMins + addMins) % 1440U;
+    snprintf(buf, bufSize, "%02lu:%02lu",
+             static_cast<unsigned long>(endTotalMins / 60U),
+             static_cast<unsigned long>(endTotalMins % 60U));
+}
+
 } // namespace KairosMath
 
 #endif // KAIROS_NAV_MATH_H

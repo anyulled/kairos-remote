@@ -3,6 +3,10 @@
 #include <esp_timer.h>
 
 #include "audio/haptic_click.h"
+#include "board_pins.h"
+#if KAIROS_HAS_RTC
+#include "drivers/rtc_rx8130.h"
+#endif
 #include "ui/nav_math.h"
 #include "ui/timer_engine.h"
 
@@ -11,6 +15,9 @@ namespace {
 Kairos::CountdownEngine s_engine;
 
 lv_obj_t *s_timeLabel = nullptr;
+#if KAIROS_HAS_RTC
+lv_obj_t *s_clockLabel = nullptr;
+#endif
 lv_obj_t *s_hintLabel = nullptr;
 lv_obj_t *s_playBtn = nullptr;
 lv_obj_t *s_playLabel = nullptr;
@@ -23,10 +30,28 @@ bool isSwiping() {
 
 void refreshTimerUi(int64_t nowUs) {
     char buf[8] = {};
-    KairosMath::formatTimerMMSS(s_engine.displaySeconds(nowUs), buf, sizeof(buf));
+    const uint32_t remSec = s_engine.displaySeconds(nowUs);
+    KairosMath::formatTimerMMSS(remSec, buf, sizeof(buf));
     if (s_timeLabel) {
         lv_label_set_text(s_timeLabel, buf);
     }
+
+#if KAIROS_HAS_RTC
+    if (s_clockLabel) {
+        uint8_t hr = 0;
+        uint8_t mn = 0;
+        uint8_t sec = 0;
+        if (RtcRx8130::getTime(hr, mn, sec)) {
+            char curBuf[8] = {};
+            char endBuf[8] = {};
+            KairosMath::formatClockHHMM(hr, mn, curBuf, sizeof(curBuf));
+            KairosMath::formatEndTimeHHMM(hr, mn, remSec, endBuf, sizeof(endBuf));
+            lv_label_set_text_fmt(s_clockLabel, "%s | End %s", curBuf, endBuf);
+        } else {
+            lv_label_set_text(s_clockLabel, "");
+        }
+    }
+#endif
 
     lv_color_t accent = lv_color_hex(0xFFFFFF);
     if (s_engine.isExpired()) {
@@ -52,8 +77,19 @@ void refreshTimerUi(int64_t nowUs) {
 void timerTickCb(lv_timer_t *timer) {
     (void)timer;
     const int64_t nowUs = esp_timer_get_time();
-    if (s_engine.tick(nowUs)) {
-        HapticAudio::playAlarm();
+    const Kairos::TimerEvent ev = s_engine.tickEvent(nowUs);
+    switch (ev) {
+        case Kairos::TimerEvent::WARN_2MIN:
+            HapticAudio::playWarning(1);
+            break;
+        case Kairos::TimerEvent::WARN_1MIN:
+            HapticAudio::playWarning(2);
+            break;
+        case Kairos::TimerEvent::EXPIRED:
+            HapticAudio::playAlarm();
+            break;
+        case Kairos::TimerEvent::NONE:
+            break;
     }
     refreshTimerUi(nowUs);
 }
@@ -76,7 +112,7 @@ void onStopResetEvent(lv_event_t *e) {
         s_engine.beginStopHold(nowUs);
     } else if (code == LV_EVENT_PRESSING) {
         if (!isSwiping() && s_engine.updateStopHold(nowUs)) {
-            HapticAudio::playClick();
+            HapticAudio::playStageClick();
             if (s_hintLabel) {
                 lv_label_set_text(s_hintLabel, "00:00 RESET");
             }
@@ -105,7 +141,11 @@ void onAddMinutesClicked(lv_event_t *e) {
     HapticAudio::playClick();
     s_engine.addMinutes(mins, nowUs);
     if (s_hintLabel) {
+#if KAIROS_HAS_DEVICE_SCREEN
+        lv_label_set_text(s_hintLabel, LV_SYMBOL_LEFT " Swipe " LV_SYMBOL_RIGHT);
+#else
         lv_label_set_text(s_hintLabel, "Swipe " LV_SYMBOL_LEFT);
+#endif
     }
     refreshTimerUi(nowUs);
 }
@@ -114,6 +154,9 @@ void createQuickAddButton(lv_obj_t *parent, uint32_t minutes, const char *text, 
 #ifdef KAIROS_BOARD_WAVESHARE_128
     constexpr lv_coord_t addSize = 48;
     const lv_font_t *addFont = &lv_font_montserrat_10;
+#elif defined(KAIROS_BOARD_M5STACK_C152)
+    constexpr lv_coord_t addSize = 90;
+    const lv_font_t *addFont = &lv_font_montserrat_20;
 #else
     constexpr lv_coord_t addSize = 80;
     const lv_font_t *addFont = &lv_font_montserrat_18;
@@ -160,6 +203,20 @@ void create(lv_obj_t *parent) {
     constexpr lv_coord_t quickOffY = 62;
     const lv_font_t *hintFont = &lv_font_montserrat_10;
     constexpr lv_coord_t hintOffY = -8;
+#elif defined(KAIROS_BOARD_M5STACK_C152)
+    const lv_font_t *timeFont = &lv_font_montserrat_48;
+    constexpr lv_coord_t timeLetterSpace = 4;
+    constexpr lv_coord_t timeOffY = -110;
+    constexpr lv_coord_t pillW = 196;
+    constexpr lv_coord_t pillH = 94;
+    constexpr lv_coord_t pillRadius = 47;
+    constexpr lv_coord_t pillOffX = 104;
+    constexpr lv_coord_t pillOffY = 8;
+    const lv_font_t *pillFont = &lv_font_montserrat_22;
+    constexpr lv_coord_t quickOffX = 104;
+    constexpr lv_coord_t quickOffY = 122;
+    const lv_font_t *hintFont = &lv_font_montserrat_14;
+    constexpr lv_coord_t hintOffY = -16;
 #else
     const lv_font_t *timeFont = &lv_font_montserrat_48;
     constexpr lv_coord_t timeLetterSpace = 3;
@@ -174,6 +231,14 @@ void create(lv_obj_t *parent) {
     constexpr lv_coord_t quickOffY = 108;
     const lv_font_t *hintFont = &lv_font_montserrat_14;
     constexpr lv_coord_t hintOffY = -14;
+#endif
+
+#if KAIROS_HAS_RTC
+    s_clockLabel = lv_label_create(parent);
+    lv_label_set_text(s_clockLabel, "");
+    lv_obj_set_style_text_font(s_clockLabel, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(s_clockLabel, lv_color_hex(0x94A3B8), 0);
+    lv_obj_align(s_clockLabel, LV_ALIGN_CENTER, 0, -148);
 #endif
 
     s_timeLabel = lv_label_create(parent);
@@ -226,7 +291,11 @@ void create(lv_obj_t *parent) {
     createQuickAddButton(parent, 5, "+5\nmin",  quickOffX, quickOffY);
 
     s_hintLabel = lv_label_create(parent);
+#if KAIROS_HAS_DEVICE_SCREEN
+    lv_label_set_text(s_hintLabel, LV_SYMBOL_LEFT " Swipe " LV_SYMBOL_RIGHT);
+#else
     lv_label_set_text(s_hintLabel, "Swipe " LV_SYMBOL_LEFT);
+#endif
     lv_obj_set_style_text_font(s_hintLabel, hintFont, 0);
     lv_obj_set_style_text_color(s_hintLabel, lv_color_hex(0xCBD5E1), 0);
     lv_obj_align(s_hintLabel, LV_ALIGN_BOTTOM_MID, 0, hintOffY);
@@ -240,8 +309,30 @@ void setRemainingSeconds(uint32_t seconds) {
     refreshTimerUi(esp_timer_get_time());
 }
 
+void togglePlayPause() {
+    const int64_t nowUs = esp_timer_get_time();
+    s_engine.togglePlayPause(nowUs);
+    refreshTimerUi(nowUs);
+}
+
+void getFormattedRemaining(char *buf, size_t bufSize) {
+    KairosMath::formatTimerMMSS(s_engine.displaySeconds(esp_timer_get_time()), buf, bufSize);
+}
+
+uint32_t getRemainingSeconds() {
+    return s_engine.displaySeconds(esp_timer_get_time());
+}
+
 bool isRunning() {
     return s_engine.isRunning();
+}
+
+bool isWarningAmber() {
+    return s_engine.isWarningAmber(esp_timer_get_time());
+}
+
+bool isExpired() {
+    return s_engine.isExpired();
 }
 
 } // namespace ScreenTimer

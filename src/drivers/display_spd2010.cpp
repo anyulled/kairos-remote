@@ -1,6 +1,6 @@
 #include "drivers/display_spd2010.h"
 
-#if !defined(KAIROS_BOARD_WAVESHARE_128)
+#if !defined(KAIROS_BOARD_WAVESHARE_128) && !defined(KAIROS_BOARD_M5STACK_C152)
 
 #include <Arduino.h>
 #include <driver/spi_master.h>
@@ -498,4 +498,4 @@ void exitSleep() {
 
 } // namespace DisplaySpd2010
 
-#endif // !KAIROS_BOARD_WAVESHARE_128
+#endif // !KAIROS_BOARD_WAVESHARE_128 && !KAIROS_BOARD_M5STACK_C152
