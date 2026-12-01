@@ -2,16 +2,33 @@
 #include "esp_timer.h"
 
 #include "audio/haptic_click.h"
+#include "audio/mic_voice_cue.h"
 #include "ble/hid_keyboard.h"
+#include "board_pins.h"
+#include "drivers/board_hal.h"
+#include "drivers/imu_bmi270.h"
+#include "drivers/m5ioe1.h"
+#include "drivers/m5pm1.h"
+#include "drivers/rtc_rx8130.h"
+#include "drivers/touch_stopwatch.h"
+#include "power/power_manager.h"
 
 namespace {
 uint32_t g_fakeMillis = 100;
 bool g_muted = false;
+#ifdef KAIROS_BOARD_M5STACK_C152
+bool g_fastCharge = false;
+bool g_imuEnabled = true;
+bool g_touchLocked = false;
+bool g_micEnabled = false;
+#endif
 } // namespace
 
 extern "C" uint32_t millis(void) {
     return g_fakeMillis;
 }
+
+extern "C" void delay(uint32_t) {}
 
 extern "C" int64_t esp_timer_get_time(void) {
     return static_cast<int64_t>(g_fakeMillis) * 1000LL;
@@ -19,8 +36,14 @@ extern "C" int64_t esp_timer_get_time(void) {
 
 namespace HapticAudio {
 bool begin() { return true; }
+void update() {}
 void playClick() {}
+void playPrevClick() {}
+void playStageClick() {}
+void playWarning(uint8_t) {}
 void playAlarm() {}
+void suspendSpeaker() {}
+void resumeSpeaker() {}
 void setMuted(bool muted) { g_muted = muted; }
 bool isMuted() { return g_muted; }
 bool toggleMute() {
@@ -37,3 +60,102 @@ bool sendChar(char) { return true; }
 bool isConnected() { return true; }
 void setBatteryLevel(uint8_t) {}
 } // namespace BleHidKeyboard
+
+#ifdef KAIROS_BOARD_M5STACK_C152
+namespace DisplayCo5300 {
+bool begin() { return true; }
+lv_disp_t *registerLvglDisplay() { return nullptr; }
+void drawBitmap(int16_t, int16_t, int16_t, int16_t, const uint16_t *) {}
+void setBrightness(uint8_t) {}
+uint8_t getBrightness() { return 100; }
+void setFlipped180(bool) {}
+bool isFlipped180() { return false; }
+void enterSleep() {}
+void exitSleep() {}
+} // namespace DisplayCo5300
+
+namespace TouchStopwatch {
+bool begin() { return true; }
+bool readPoint(int16_t &, int16_t &) { return false; }
+void setActivityCallback(ActivityCallback) {}
+void setSerialLogEnabled(bool) {}
+void setFlipped180(bool) {}
+void setTouchLocked(bool locked) { g_touchLocked = locked; }
+void setFaceDownLocked(bool) {}
+bool isUserLocked() { return g_touchLocked; }
+bool isTouchLocked() { return g_touchLocked; }
+lv_indev_t *registerLvglTouch(uint8_t, uint8_t) { return nullptr; }
+} // namespace TouchStopwatch
+
+namespace M5ioe1 {
+bool begin() { return true; }
+bool digitalWrite(uint8_t, bool) { return true; }
+bool pulseReset(uint8_t, uint32_t, uint32_t) { return true; }
+bool setVibration(uint8_t) { return true; }
+} // namespace M5ioe1
+
+namespace M5pm1 {
+bool begin() { return true; }
+bool readBatteryMillivolts(uint16_t &mv) {
+    mv = 4120;
+    return true;
+}
+bool readVbusMillivolts(uint16_t &mv) {
+    mv = 5050;
+    return true;
+}
+bool isUsbPowerPresent() { return true; }
+bool setFastCharge(bool fast425mA) {
+    g_fastCharge = fast425mA;
+    return true;
+}
+bool isFastChargeEnabled() { return g_fastCharge; }
+bool enableMotionWake() { return true; }
+bool powerOff() { return true; }
+} // namespace M5pm1
+
+namespace ImuBmi270 {
+bool begin() { return true; }
+bool readAccelG(float &, float &, float &) { return false; }
+bool setEnabled(bool enabled) {
+    g_imuEnabled = enabled;
+    return true;
+}
+bool isEnabled() { return g_imuEnabled; }
+void enterLowPower() {}
+} // namespace ImuBmi270
+
+namespace RtcRx8130 {
+bool begin() { return true; }
+bool isAvailable() { return true; }
+bool getTime(uint8_t &hour, uint8_t &minute, uint8_t &second) {
+    hour = 14;
+    minute = 25;
+    second = 0;
+    return true;
+}
+bool setTime(uint8_t, uint8_t, uint8_t) { return true; }
+} // namespace RtcRx8130
+
+namespace MicVoiceCue {
+bool setEnabled(bool enabled) {
+    g_micEnabled = enabled;
+    return true;
+}
+bool isEnabled() { return g_micEnabled; }
+uint8_t getLevelPercent() { return 25; }
+void update() {}
+} // namespace MicVoiceCue
+
+namespace PowerManager {
+void begin() {}
+void update(bool) {}
+void notifyTouchActivity() {}
+bool isDimmed() { return false; }
+uint8_t getBatteryPercent() { return 85; }
+uint16_t getBatteryMillivolts() { return 4120; }
+[[noreturn]] void enterDeepSleep() {
+    for (;;) {}
+}
+} // namespace PowerManager
+#endif // KAIROS_BOARD_M5STACK_C152

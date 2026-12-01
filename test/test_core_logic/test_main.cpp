@@ -1,13 +1,22 @@
 #include <unity.h>
 
+#include "audio/voice_cue_logic.h"
 #include "ble/hid_keymap.h"
+#include "drivers/button_logic.h"
+#include "drivers/imu_logic.h"
 #include "power/power_state.h"
 #include "ui/nav_math.h"
 #include "ui/timer_engine.h"
 
+using Kairos::ButtonAction;
 using Kairos::CountdownEngine;
+using Kairos::DualButtonEngine;
+using Kairos::ImuGestureEngine;
+using Kairos::ImuStepResult;
 using Kairos::PowerPolicy;
 using Kairos::PowerStepResult;
+using Kairos::TimerEvent;
+using Kairos::VoiceCueDetector;
 using KairosMath::NavZone;
 
 void setUp(void) {}
@@ -62,6 +71,30 @@ void test_radial_240x240_zones(void) {
                             static_cast<uint8_t>(KairosMath::classifyRadialTouch(120 + 60, 120 + 60, 120, 46, 52, 120)));
     TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(NavZone::NONE),
                             static_cast<uint8_t>(KairosMath::classifyRadialTouch(5, 5, 120, 46, 52, 120)));
+}
+
+void test_radial_468x468_zones(void) {
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(NavZone::CENTER_SPACE),
+                            static_cast<uint8_t>(KairosMath::classifyRadialTouch(234, 234, 234, 96, 108, 234)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(NavZone::CENTER_SPACE),
+                            static_cast<uint8_t>(KairosMath::classifyRadialTouch(280, 280, 234, 96, 108, 234)));
+
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(NavZone::ARC_UP),
+                            static_cast<uint8_t>(KairosMath::classifyRadialTouch(234, 66, 234, 96, 108, 234)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(NavZone::ARC_DOWN),
+                            static_cast<uint8_t>(KairosMath::classifyRadialTouch(234, 402, 234, 96, 108, 234)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(NavZone::ARC_LEFT),
+                            static_cast<uint8_t>(KairosMath::classifyRadialTouch(66, 234, 234, 96, 108, 234)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(NavZone::ARC_RIGHT),
+                            static_cast<uint8_t>(KairosMath::classifyRadialTouch(402, 234, 234, 96, 108, 234)));
+
+    // Deadbands: gap ring (96..108 px), diagonal gap (45 deg), and out-of-disc corner
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(NavZone::NONE),
+                            static_cast<uint8_t>(KairosMath::classifyRadialTouch(234 + 102, 234, 234, 96, 108, 234)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(NavZone::NONE),
+                            static_cast<uint8_t>(KairosMath::classifyRadialTouch(234 + 120, 234 + 120, 234, 96, 108, 234)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(NavZone::NONE),
+                            static_cast<uint8_t>(KairosMath::classifyRadialTouch(10, 10, 234, 96, 108, 234)));
 }
 
 void test_lipo_voltage_to_percent(void) {
@@ -217,6 +250,162 @@ void test_power_policy_dim_restore_and_sleep(void) {
     TEST_ASSERT_TRUE(r.enterDeepSleep);
 }
 
+void test_timer_warning_milestones_and_rearm(void) {
+    CountdownEngine timer(180 * 1000ULL); // 3:00
+    int64_t now = 0;
+    timer.togglePlayPause(now);
+
+    // At 2:01 remaining -> no warning yet
+    now = 59 * 1000000LL;
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::NONE),
+                            static_cast<uint8_t>(timer.tickEvent(now)));
+
+    // Cross 2:00 boundary -> WARN_2MIN fires once
+    now = 60 * 1000000LL;
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::WARN_2MIN),
+                            static_cast<uint8_t>(timer.tickEvent(now)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::NONE),
+                            static_cast<uint8_t>(timer.tickEvent(now + 100000LL)));
+
+    // Live +2 min moves remaining to 4:00 and re-arms warnings
+    timer.addMinutes(2, now);
+    now += 120 * 1000000LL; // back at 2:00 remaining
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::WARN_2MIN),
+                            static_cast<uint8_t>(timer.tickEvent(now)));
+
+    // Cross 1:00 boundary -> WARN_1MIN fires once
+    now += 60 * 1000000LL;
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::WARN_1MIN),
+                            static_cast<uint8_t>(timer.tickEvent(now)));
+
+    // Expire at 00:00 -> EXPIRED fires once
+    now += 60 * 1000000LL;
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::EXPIRED),
+                            static_cast<uint8_t>(timer.tickEvent(now)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::NONE),
+                            static_cast<uint8_t>(timer.tickEvent(now + 100000LL)));
+}
+
+void test_clock_and_end_time_formatting(void) {
+    char buf[8] = {};
+    KairosMath::formatClockHHMM(9, 5, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_STRING("09:05", buf);
+
+    KairosMath::formatEndTimeHHMM(14, 20, 15 * 60, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_STRING("14:35", buf);
+
+    // Rounds partial minutes up and wraps past midnight
+    KairosMath::formatEndTimeHHMM(23, 50, 15 * 60 + 1, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_STRING("00:06", buf);
+}
+
+void test_dual_button_short_long_and_combo(void) {
+    DualButtonEngine btns;
+    int64_t now = 0;
+    btns.reset(false, false, now);
+
+    // Bounce under 30 ms must not trigger
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::NONE),
+                            static_cast<uint8_t>(btns.update(true, false, now + 10000LL)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::NONE),
+                            static_cast<uint8_t>(btns.update(false, false, now + 20000LL)));
+
+    // Short press A: down 50 ms, release
+    now = 100000LL;
+    btns.update(true, false, now);
+    btns.update(true, false, now + 35000LL);
+    btns.update(false, false, now + 80000LL);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::SHORT_A),
+                            static_cast<uint8_t>(btns.update(false, false, now + 115000LL)));
+
+    // Long press B: hold >= 600 ms fires LONG_B and release is swallowed
+    now = 300000LL;
+    btns.update(false, true, now);
+    btns.update(false, true, now + 35000LL);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::LONG_B),
+                            static_cast<uint8_t>(btns.update(false, true, now + 640000LL)));
+    btns.update(false, false, now + 700000LL);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::NONE),
+                            static_cast<uint8_t>(btns.update(false, false, now + 735000LL)));
+
+    // Combo A+B: hold both >= 600 ms fires COMBO_AB and swallows both releases
+    now = 1200000LL;
+    btns.update(true, true, now);
+    btns.update(true, true, now + 35000LL);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::COMBO_AB),
+                            static_cast<uint8_t>(btns.update(true, true, now + 640000LL)));
+    btns.update(false, false, now + 700000LL);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::NONE),
+                            static_cast<uint8_t>(btns.update(false, false, now + 735000LL)));
+}
+
+void test_imu_gestures_wake_flip_facedown(void) {
+    ImuGestureEngine imu;
+    int64_t now = 0;
+    imu.reset(now);
+
+    // Baseline upright
+    ImuStepResult r = imu.update(0.0f, 0.0f, 1.0f, now, false);
+    TEST_ASSERT_FALSE(r.faceDown);
+    TEST_ASSERT_FALSE(r.flipChanged);
+    TEST_ASSERT_FALSE(r.raiseToWake);
+
+    // Raise-to-wake while dimmed
+    now += 100000LL;
+    r = imu.update(0.30f, 0.25f, 0.90f, now, true);
+    TEST_ASSERT_TRUE(r.raiseToWake);
+
+    // Cooldown suppresses immediate repeat wake
+    now += 200000LL;
+    r = imu.update(0.0f, 0.0f, 1.0f, now, true);
+    TEST_ASSERT_FALSE(r.raiseToWake);
+
+    // 180-deg flip sustained 600 ms
+    now = 2000000LL;
+    imu.update(0.0f, -0.70f, 0.70f, now, false);
+    r = imu.update(0.0f, -0.70f, 0.70f, now + 650000LL, false);
+    TEST_ASSERT_TRUE(r.flipChanged);
+    TEST_ASSERT_TRUE(r.targetFlipped);
+
+    // Face-down sustained 400 ms locks, hysteresis unlocks above -0.45g
+    now = 3000000LL;
+    imu.update(0.0f, 0.0f, -0.95f, now, false);
+    r = imu.update(0.0f, 0.0f, -0.95f, now + 450000LL, false);
+    TEST_ASSERT_TRUE(r.faceDown);
+    r = imu.update(0.0f, 0.0f, -0.60f, now + 500000LL, false);
+    TEST_ASSERT_TRUE(r.faceDown);
+    r = imu.update(0.0f, 0.0f, 0.80f, now + 550000LL, false);
+    TEST_ASSERT_FALSE(r.faceDown);
+}
+
+void test_voice_cue_detector_threshold_and_level(void) {
+    VoiceCueDetector det;
+    det.reset();
+
+    int16_t quiet[64] = {};
+    for (int i = 0; i < 64; ++i) {
+        quiet[i] = 100;
+    }
+    TEST_ASSERT_FALSE(det.processFrame(quiet, 64));
+    TEST_ASSERT_EQUAL_UINT8(2, det.levelPercent());
+
+    int16_t loud[64] = {};
+    for (int i = 0; i < 64; ++i) {
+        loud[i] = (i % 2 == 0) ? 2100 : -2100;
+    }
+    // Transient 1 frame does not trigger
+    TEST_ASSERT_FALSE(det.processFrame(loud, 64));
+    TEST_ASSERT_FALSE(det.processFrame(quiet, 64));
+
+    // 4 consecutive loud frames trigger once
+    TEST_ASSERT_FALSE(det.processFrame(loud, 64));
+    TEST_ASSERT_FALSE(det.processFrame(loud, 64));
+    TEST_ASSERT_FALSE(det.processFrame(loud, 64));
+    TEST_ASSERT_TRUE(det.processFrame(loud, 64));
+    TEST_ASSERT_EQUAL_UINT8(60, det.levelPercent());
+    TEST_ASSERT_FALSE(det.processFrame(loud, 64));
+}
+
 int main(int argc, char **argv) {
     (void)argc;
     (void)argv;
@@ -225,6 +414,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_radial_four_arcs);
     RUN_TEST(test_radial_deadbands);
     RUN_TEST(test_radial_240x240_zones);
+    RUN_TEST(test_radial_468x468_zones);
     RUN_TEST(test_lipo_voltage_to_percent);
     RUN_TEST(test_timer_formatting);
     RUN_TEST(test_hid_ascii_keymap);
@@ -232,5 +422,10 @@ int main(int argc, char **argv) {
     RUN_TEST(test_timer_engine_expiration_fires_once);
     RUN_TEST(test_timer_engine_hold_reset_1_5s);
     RUN_TEST(test_power_policy_dim_restore_and_sleep);
+    RUN_TEST(test_timer_warning_milestones_and_rearm);
+    RUN_TEST(test_clock_and_end_time_formatting);
+    RUN_TEST(test_dual_button_short_long_and_combo);
+    RUN_TEST(test_imu_gestures_wake_flip_facedown);
+    RUN_TEST(test_voice_cue_detector_threshold_and_level);
     return UNITY_END();
 }

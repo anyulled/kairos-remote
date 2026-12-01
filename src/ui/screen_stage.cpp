@@ -43,6 +43,23 @@ constexpr QuadrantSpec kQuadrants[] = {
     {StageAction::FULLSCREEN, "F", "(PANTALLA\nCOMPLETA)",
      LV_ALIGN_BOTTOM_RIGHT, -10, -10, 0x16535E, 0x0891B2, false},
 };
+#elif defined(KAIROS_BOARD_M5STACK_C152)
+constexpr lv_coord_t STAGE_QUAD_SIZE = 232;
+constexpr lv_coord_t STAGE_SQ_SIZE = 14;
+constexpr lv_coord_t STAGE_ENTER_SIZE = 144;
+constexpr lv_coord_t STAGE_ENTER_BORDER = 3;
+constexpr lv_coord_t STAGE_ENTER_OUTLINE = 6;
+
+constexpr QuadrantSpec kQuadrants[] = {
+    {StageAction::ESC_OVERVIEW, "ESC", "(OVERVIEW)",
+     LV_ALIGN_TOP_LEFT, 18, 20, 0x1C3F60, 0x2563EB, false},
+    {StageAction::BLACK_SCREEN, "B", "(NEGRO)",
+     LV_ALIGN_TOP_RIGHT, -18, 20, 0x000000, 0x1E293B, true},
+    {StageAction::HOME_START, "HOME", "(INICIO " LV_SYMBOL_HOME ")",
+     LV_ALIGN_BOTTOM_LEFT, 18, -20, 0x2D572C, 0x16A34A, false},
+    {StageAction::FULLSCREEN, "F", "(PANTALLA\nCOMPLETA)",
+     LV_ALIGN_BOTTOM_RIGHT, -18, -16, 0x16535E, 0x0891B2, false},
+};
 #else
 constexpr lv_coord_t STAGE_QUAD_SIZE = 204;
 constexpr lv_coord_t STAGE_SQ_SIZE = 12;
@@ -63,7 +80,7 @@ constexpr QuadrantSpec kQuadrants[] = {
 #endif
 
 void dispatchStageAction(StageAction action) {
-    HapticAudio::playClick();
+    HapticAudio::playStageClick();
     switch (action) {
         case StageAction::ESC_OVERVIEW:
             BleHidKeyboard::sendKey(KEY_ESC);
@@ -99,6 +116,9 @@ void createQuadrantSector(lv_obj_t *clipCircle, const QuadrantSpec &spec) {
 #ifdef KAIROS_BOARD_WAVESHARE_128
     const lv_font_t *titleFont = &lv_font_montserrat_18;
     const lv_font_t *subFont = &lv_font_montserrat_10;
+#elif defined(KAIROS_BOARD_M5STACK_C152)
+    const lv_font_t *titleFont = &lv_font_montserrat_28;
+    const lv_font_t *subFont = &lv_font_montserrat_16;
 #else
     const lv_font_t *titleFont = &lv_font_montserrat_28;
     const lv_font_t *subFont = &lv_font_montserrat_14;
@@ -172,6 +192,9 @@ void create(lv_obj_t *parent) {
 #ifdef KAIROS_BOARD_WAVESHARE_128
     const lv_font_t *enterFont = &lv_font_montserrat_14;
     const lv_font_t *okFont = &lv_font_montserrat_10;
+#elif defined(KAIROS_BOARD_M5STACK_C152)
+    const lv_font_t *enterFont = &lv_font_montserrat_24;
+    const lv_font_t *okFont = &lv_font_montserrat_16;
 #else
     const lv_font_t *enterFont = &lv_font_montserrat_22;
     const lv_font_t *okFont = &lv_font_montserrat_16;

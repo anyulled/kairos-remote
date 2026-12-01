@@ -5,10 +5,17 @@
 
 namespace Kairos {
 
+enum class TimerEvent : uint8_t {
+    NONE = 0,
+    WARN_2MIN,
+    WARN_1MIN,
+    EXPIRED,
+};
+
 /**
  * Pure C++17 countdown timer state machine backed by monotonic microsecond timestamps.
- * Supports live minute increments, 2-minute warning threshold, single-shot expiration
- * notification, and 1.5 s hold-to-reset protection.
+ * Supports live minute increments, 2-minute and 1-minute warning milestones, single-shot
+ * expiration notification, and 1.5 s hold-to-reset protection.
  */
 class CountdownEngine {
 public:
@@ -16,15 +23,19 @@ public:
     static constexpr uint64_t MAX_TIMER_MS = 5999000ULL;     // 99:59
     static constexpr uint64_t DEFAULT_TIMER_MS = 15ULL * 60000ULL;
     static constexpr uint64_t AMBER_THRESHOLD_MS = 120000ULL;
+    static constexpr uint64_t ONE_MIN_THRESHOLD_MS = 60000ULL;
 
     explicit CountdownEngine(uint64_t initialMs = DEFAULT_TIMER_MS)
-        : m_remainingMs(initialMs > MAX_TIMER_MS ? MAX_TIMER_MS : initialMs) {}
+        : m_remainingMs(initialMs > MAX_TIMER_MS ? MAX_TIMER_MS : initialMs) {
+        syncWarningFlags(m_remainingMs);
+    }
 
     void setRemainingSeconds(uint32_t seconds) {
         m_running = false;
         m_expired = false;
-        uint64_t ms = static_cast<uint64_t>(seconds) * 1000ULL;
+        const uint64_t ms = static_cast<uint64_t>(seconds) * 1000ULL;
         m_remainingMs = (ms > MAX_TIMER_MS) ? MAX_TIMER_MS : ms;
+        syncWarningFlags(m_remainingMs);
     }
 
     uint64_t remainingMs(int64_t nowUs) const {
@@ -71,24 +82,48 @@ public:
             nextMs = MAX_TIMER_MS;
         }
         m_remainingMs = nextMs;
+        syncWarningFlags(nextMs);
         if (m_running) {
             m_targetEndUs = nowUs + static_cast<int64_t>(nextMs) * 1000LL;
         }
     }
 
     /**
+     * Advances timer state and reports milestone transitions (2-min, 1-min, or 00:00).
+     */
+    TimerEvent tickEvent(int64_t nowUs) {
+        if (!m_running) {
+            return TimerEvent::NONE;
+        }
+        if (nowUs >= m_targetEndUs) {
+            m_running = false;
+            m_remainingMs = 0;
+            m_warn2MinFired = true;
+            m_warn1MinFired = true;
+            if (!m_expired) {
+                m_expired = true;
+                return TimerEvent::EXPIRED;
+            }
+            return TimerEvent::NONE;
+        }
+        const uint64_t rem = remainingMs(nowUs);
+        if (!m_warn1MinFired && rem <= ONE_MIN_THRESHOLD_MS) {
+            m_warn1MinFired = true;
+            m_warn2MinFired = true;
+            return TimerEvent::WARN_1MIN;
+        }
+        if (!m_warn2MinFired && rem <= AMBER_THRESHOLD_MS) {
+            m_warn2MinFired = true;
+            return TimerEvent::WARN_2MIN;
+        }
+        return TimerEvent::NONE;
+    }
+
+    /**
      * Advances timer state. Returns true on the exact transition to 00:00 (expired).
      */
     bool tick(int64_t nowUs) {
-        if (m_running && nowUs >= m_targetEndUs) {
-            m_running = false;
-            m_remainingMs = 0;
-            if (!m_expired) {
-                m_expired = true;
-                return true;
-            }
-        }
-        return false;
+        return tickEvent(nowUs) == TimerEvent::EXPIRED;
     }
 
     void beginStopHold(int64_t nowUs) {
@@ -105,6 +140,8 @@ public:
             m_running = false;
             m_expired = false;
             m_remainingMs = 0;
+            m_warn2MinFired = true;
+            m_warn1MinFired = true;
             return true;
         }
         return false;
@@ -130,10 +167,17 @@ public:
     }
 
 private:
+    void syncWarningFlags(uint64_t remMs) {
+        m_warn2MinFired = (remMs <= AMBER_THRESHOLD_MS);
+        m_warn1MinFired = (remMs <= ONE_MIN_THRESHOLD_MS);
+    }
+
     uint64_t m_remainingMs = DEFAULT_TIMER_MS;
     int64_t m_targetEndUs = 0;
     bool m_running = false;
     bool m_expired = false;
+    bool m_warn2MinFired = false;
+    bool m_warn1MinFired = false;
     int64_t m_stopPressStartUs = 0;
     bool m_resetTriggered = false;
 };

@@ -4,6 +4,9 @@
 #include <string.h>
 
 #include "board_pins.h"
+#if KAIROS_HAS_DEVICE_SCREEN
+#include "ui/screen_device.h"
+#endif
 #include "ui/screen_nav.h"
 #include "ui/screen_stage.h"
 #include "ui/screen_timer.h"
@@ -77,10 +80,16 @@ int main(int argc, char **argv) {
     ScreenNav::create(UiManager::getTile(0));
     ScreenStage::create(UiManager::getTile(1));
     ScreenTimer::create(UiManager::getTile(2));
+#if KAIROS_HAS_DEVICE_SCREEN
+    ScreenDevice::create(UiManager::getTile(3));
+#endif
 
     UiManager::updateBleStatus(true);
     UiManager::updateBattery(85, false);
     ScreenTimer::setRemainingSeconds(15 * 60);
+#if KAIROS_HAS_DEVICE_SCREEN
+    ScreenDevice::refreshTelemetry();
+#endif
 
     char path[256];
     snprintf(path, sizeof(path), "%s/screen1_nav.ppm", outDir);
@@ -89,6 +98,10 @@ int main(int argc, char **argv) {
     renderTile(1, path);
     snprintf(path, sizeof(path), "%s/screen3_timer.ppm", outDir);
     renderTile(2, path);
+#if KAIROS_HAS_DEVICE_SCREEN
+    snprintf(path, sizeof(path), "%s/screen4_device.ppm", outDir);
+    renderTile(3, path);
+#endif
 
     return 0;
 }
