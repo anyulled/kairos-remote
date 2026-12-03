@@ -21,9 +21,6 @@
 #if KAIROS_HAS_SIDE_BUTTONS
 #include "drivers/stopwatch_buttons.h"
 #endif
-#if KAIROS_HAS_TCA9554
-#include "drivers/tca9554.h"
-#endif
 #include "power/power_manager.h"
 #include "ui/i18n.h"
 #include "ui/nav_math.h"
@@ -62,12 +59,6 @@ void onLanguageChanged() {
 } // namespace
 
 void setup() {
-#if KAIROS_HAS_POWER_HOLD
-    // Latch battery power immediately on battery boot.
-    pinMode(PIN_POWER_HOLD, OUTPUT);
-    digitalWrite(PIN_POWER_HOLD, HIGH);
-#endif
-
     Serial.begin(115200);
     delay(200);
     Serial.println("[KAIROS] Booting Kairos-remote...");
@@ -84,11 +75,6 @@ void setup() {
 #if KAIROS_HAS_M5IOE1
     if (!M5ioe1::begin()) {
         Serial.println("[KAIROS] ERROR: M5IOE1 init failed");
-    }
-#endif
-#if KAIROS_HAS_TCA9554
-    if (!Tca9554::begin()) {
-        Serial.println("[KAIROS] ERROR: TCA9554 init failed");
     }
 #endif
 #if KAIROS_HAS_RTC

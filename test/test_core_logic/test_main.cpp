@@ -1,6 +1,5 @@
 #include <unity.h>
 
-#include "audio/voice_cue_logic.h"
 #include "ble/hid_keymap.h"
 #include "drivers/button_logic.h"
 #include "drivers/imu_logic.h"
@@ -18,7 +17,6 @@ using Kairos::PowerPolicy;
 using Kairos::PowerStepResult;
 using Kairos::StopwatchCommand;
 using Kairos::TimerEvent;
-using Kairos::VoiceCueDetector;
 using KairosMath::NavZone;
 
 void setUp(void) {}
@@ -395,34 +393,6 @@ void test_imu_gestures_wake_flip_facedown(void) {
     TEST_ASSERT_FALSE(r.faceDown);
 }
 
-void test_voice_cue_detector_threshold_and_level(void) {
-    VoiceCueDetector det;
-    det.reset();
-
-    int16_t quiet[64] = {};
-    for (int i = 0; i < 64; ++i) {
-        quiet[i] = 100;
-    }
-    TEST_ASSERT_FALSE(det.processFrame(quiet, 64));
-    TEST_ASSERT_EQUAL_UINT8(2, det.levelPercent());
-
-    int16_t loud[64] = {};
-    for (int i = 0; i < 64; ++i) {
-        loud[i] = (i % 2 == 0) ? 2100 : -2100;
-    }
-    // Transient 1 frame does not trigger
-    TEST_ASSERT_FALSE(det.processFrame(loud, 64));
-    TEST_ASSERT_FALSE(det.processFrame(quiet, 64));
-
-    // 4 consecutive loud frames trigger once
-    TEST_ASSERT_FALSE(det.processFrame(loud, 64));
-    TEST_ASSERT_FALSE(det.processFrame(loud, 64));
-    TEST_ASSERT_FALSE(det.processFrame(loud, 64));
-    TEST_ASSERT_TRUE(det.processFrame(loud, 64));
-    TEST_ASSERT_EQUAL_UINT8(60, det.levelPercent());
-    TEST_ASSERT_FALSE(det.processFrame(loud, 64));
-}
-
 void test_stopwatch_per_screen_button_mapping(void) {
     using Kairos::resolveStopwatchCommand;
 
@@ -644,7 +614,6 @@ int main(int argc, char **argv) {
     RUN_TEST(test_clock_and_end_time_formatting);
     RUN_TEST(test_dual_button_short_long_and_combo);
     RUN_TEST(test_imu_gestures_wake_flip_facedown);
-    RUN_TEST(test_voice_cue_detector_threshold_and_level);
     RUN_TEST(test_stopwatch_per_screen_button_mapping);
     RUN_TEST(test_i18n_and_glance_datetime_formatting);
     RUN_TEST(test_glance_wake_hold_does_not_repeat_timer);

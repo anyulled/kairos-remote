@@ -105,18 +105,6 @@ void onPowerOffEvent(lv_event_t *e) {
 namespace ScreenDevice {
 
 void create(lv_obj_t *parent) {
-#ifdef KAIROS_BOARD_WAVESHARE_128
-    constexpr lv_coord_t telOffY = -66;
-    constexpr lv_coord_t titleOffY = -30;
-    constexpr lv_coord_t matrixW = 186;
-    constexpr lv_coord_t matrixH = 44;
-    constexpr lv_coord_t matrixOffY = 12;
-    constexpr lv_coord_t swipeOffY = -8;
-    const lv_font_t *telFont = &lv_font_montserrat_12;
-    const lv_font_t *titleFont = &lv_font_montserrat_14;
-    const lv_font_t *matrixFont = &lv_font_montserrat_14;
-    const lv_font_t *swipeFont = &lv_font_montserrat_10;
-#elif defined(KAIROS_BOARD_M5STACK_C152)
     constexpr lv_coord_t telOffY = -140;
     constexpr lv_coord_t titleOffY = -92;
     constexpr lv_coord_t matrixW = 316;
@@ -127,18 +115,6 @@ void create(lv_obj_t *parent) {
     const lv_font_t *titleFont = &lv_font_montserrat_18;
     const lv_font_t *matrixFont = &lv_font_montserrat_20;
     const lv_font_t *swipeFont = &lv_font_montserrat_14;
-#else
-    constexpr lv_coord_t telOffY = -96;
-    constexpr lv_coord_t titleOffY = -44;
-    constexpr lv_coord_t matrixW = 276;
-    constexpr lv_coord_t matrixH = 58;
-    constexpr lv_coord_t matrixOffY = 14;
-    constexpr lv_coord_t swipeOffY = -16;
-    const lv_font_t *telFont = &lv_font_montserrat_16;
-    const lv_font_t *titleFont = &lv_font_montserrat_18;
-    const lv_font_t *matrixFont = &lv_font_montserrat_20;
-    const lv_font_t *swipeFont = &lv_font_montserrat_14;
-#endif
 
     s_telemetryLbl = lv_label_create(parent);
     lv_label_set_text(s_telemetryLbl, "");

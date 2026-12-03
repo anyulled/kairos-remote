@@ -18,18 +18,6 @@ lv_obj_t *s_hintLbl = nullptr;
 namespace ScreenAbout {
 
 void create(lv_obj_t *parent) {
-#ifdef KAIROS_BOARD_WAVESHARE_128
-    constexpr lv_coord_t cardSize = 112;
-    constexpr lv_coord_t cardRadius = 10;
-    constexpr lv_coord_t cardOffY = -14;
-    constexpr lv_coord_t qrSize = 96;
-    constexpr lv_coord_t nameOffY = 58;
-    constexpr lv_coord_t handleOffY = 78;
-    constexpr lv_coord_t hintOffY = -8;
-    const lv_font_t *nameFont = &lv_font_montserrat_16;
-    const lv_font_t *handleFont = &lv_font_montserrat_12;
-    const lv_font_t *hintFont = &lv_font_montserrat_10;
-#elif defined(KAIROS_BOARD_M5STACK_C152)
     constexpr lv_coord_t cardSize = 227;
     constexpr lv_coord_t cardRadius = 18;
     constexpr lv_coord_t cardOffY = -28;
@@ -40,18 +28,6 @@ void create(lv_obj_t *parent) {
     const lv_font_t *nameFont = &lv_font_montserrat_28;
     const lv_font_t *handleFont = &lv_font_montserrat_18;
     const lv_font_t *hintFont = &lv_font_montserrat_14;
-#else
-    constexpr lv_coord_t cardSize = 196;
-    constexpr lv_coord_t cardRadius = 16;
-    constexpr lv_coord_t cardOffY = -24;
-    constexpr lv_coord_t qrSize = 174;
-    constexpr lv_coord_t nameOffY = 98;
-    constexpr lv_coord_t handleOffY = 128;
-    constexpr lv_coord_t hintOffY = -16;
-    const lv_font_t *nameFont = &lv_font_montserrat_24;
-    const lv_font_t *handleFont = &lv_font_montserrat_16;
-    const lv_font_t *hintFont = &lv_font_montserrat_14;
-#endif
 
     lv_obj_t *card = lv_obj_create(parent);
     lv_obj_set_size(card, cardSize, cardSize);

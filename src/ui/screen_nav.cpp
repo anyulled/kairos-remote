@@ -24,27 +24,6 @@ struct ArcSpec {
     int16_t txtOffY;
 };
 
-#ifdef KAIROS_BOARD_WAVESHARE_128
-constexpr uint16_t NAV_OUTER_ARC_SIZE = 236;
-constexpr uint16_t NAV_OUTER_ARC_WIDTH = 68;
-constexpr uint16_t NAV_RIM_ARC_SIZE = 238;
-constexpr uint16_t NAV_RIM_ARC_WIDTH = 4;
-constexpr lv_coord_t NAV_CENTER_SIZE = 88;
-constexpr lv_coord_t NAV_CENTER_BORDER = 2;
-constexpr lv_coord_t NAV_CENTER_OUTLINE = 4;
-constexpr lv_coord_t NAV_SWIPE_OFF_Y = -8;
-constexpr int16_t NAV_TOUCH_CENTER = 120;
-constexpr int16_t NAV_TOUCH_CENTER_R = 46;
-constexpr int16_t NAV_TOUCH_INNER_R = 52;
-constexpr int16_t NAV_TOUCH_OUTER_R = 120;
-
-constexpr ArcSpec kArcs[] = {
-    {NavZone::ARC_UP,    228, 312, 0x17385B, 0x2563EB, 0x3B82F6, LV_SYMBOL_UP,     0, -82,    0, -68},
-    {NavZone::ARC_DOWN,   48, 132, 0x152D46, 0x0D9488, 0x2DD4BF, LV_SYMBOL_DOWN,   0,  82,    0,  66},
-    {NavZone::ARC_LEFT,  138, 222, 0x17385B, 0x2563EB, 0x3B82F6, LV_SYMBOL_LEFT, -82,  -8,  -82,   8},
-    {NavZone::ARC_RIGHT, 318,  42, 0x123E3B, 0x059669, 0x34D399, LV_SYMBOL_RIGHT, 82,  -8,   82,   8},
-};
-#elif defined(KAIROS_BOARD_M5STACK_C152)
 constexpr uint16_t NAV_OUTER_ARC_SIZE = 458;
 constexpr uint16_t NAV_OUTER_ARC_WIDTH = 134;
 constexpr uint16_t NAV_RIM_ARC_SIZE = 460;
@@ -64,27 +43,6 @@ constexpr ArcSpec kArcs[] = {
     {NavZone::ARC_LEFT,  138, 222, 0x17385B, 0x2563EB, 0x3B82F6, LV_SYMBOL_LEFT, -162,  -16, -162,   14},
     {NavZone::ARC_RIGHT, 318,  42, 0x123E3B, 0x059669, 0x34D399, LV_SYMBOL_RIGHT, 162,  -16,  162,   14},
 };
-#else
-constexpr uint16_t NAV_OUTER_ARC_SIZE = 404;
-constexpr uint16_t NAV_OUTER_ARC_WIDTH = 118;
-constexpr uint16_t NAV_RIM_ARC_SIZE = 406;
-constexpr uint16_t NAV_RIM_ARC_WIDTH = 7;
-constexpr lv_coord_t NAV_CENTER_SIZE = 154;
-constexpr lv_coord_t NAV_CENTER_BORDER = 3;
-constexpr lv_coord_t NAV_CENTER_OUTLINE = 5;
-constexpr lv_coord_t NAV_SWIPE_OFF_Y = -18;
-constexpr int16_t NAV_TOUCH_CENTER = KairosMath::SCREEN_CENTER;
-constexpr int16_t NAV_TOUCH_CENTER_R = KairosMath::CENTER_BTN_RADIUS;
-constexpr int16_t NAV_TOUCH_INNER_R = KairosMath::ARC_INNER_RADIUS;
-constexpr int16_t NAV_TOUCH_OUTER_R = KairosMath::ARC_OUTER_RADIUS;
-
-constexpr ArcSpec kArcs[] = {
-    {NavZone::ARC_UP,    228, 312, 0x17385B, 0x2563EB, 0x3B82F6, LV_SYMBOL_UP,      0, -148,    0, -120},
-    {NavZone::ARC_DOWN,   48, 132, 0x152D46, 0x0D9488, 0x2DD4BF, LV_SYMBOL_DOWN,    0,  146,    0,  118},
-    {NavZone::ARC_LEFT,  138, 222, 0x17385B, 0x2563EB, 0x3B82F6, LV_SYMBOL_LEFT, -142,  -14, -142,   12},
-    {NavZone::ARC_RIGHT, 318,  42, 0x123E3B, 0x059669, 0x34D399, LV_SYMBOL_RIGHT, 142,  -14,  142,   12},
-};
-#endif
 
 lv_obj_t *s_arcObjs[4] = {nullptr, nullptr, nullptr, nullptr};
 lv_obj_t *s_arcTxtLbls[4] = {nullptr, nullptr, nullptr, nullptr};
@@ -175,22 +133,10 @@ lv_obj_t *createArcLayer(lv_obj_t *parent, uint16_t sizePx, uint16_t widthPx,
 namespace ScreenNav {
 
 void create(lv_obj_t *parent) {
-#ifdef KAIROS_BOARD_WAVESHARE_128
-    const lv_font_t *symFont = &lv_font_montserrat_12;
-    const lv_font_t *txtFont = &lv_font_montserrat_10;
-    const lv_font_t *centerFont = &lv_font_montserrat_12;
-    const lv_font_t *swipeFont = &lv_font_montserrat_10;
-#elif defined(KAIROS_BOARD_M5STACK_C152)
     const lv_font_t *symFont = &lv_font_montserrat_22;
     const lv_font_t *txtFont = &lv_font_montserrat_18;
     const lv_font_t *centerFont = &lv_font_montserrat_24;
     const lv_font_t *swipeFont = &lv_font_montserrat_14;
-#else
-    const lv_font_t *symFont = &lv_font_montserrat_20;
-    const lv_font_t *txtFont = &lv_font_montserrat_16;
-    const lv_font_t *centerFont = &lv_font_montserrat_20;
-    const lv_font_t *swipeFont = &lv_font_montserrat_14;
-#endif
 
     for (size_t i = 0; i < 4; ++i) {
         const auto &spec = kArcs[i];

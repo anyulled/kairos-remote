@@ -61,25 +61,11 @@ void onMuteClicked(lv_event_t *e) {
 void createStatusBar() {
     lv_obj_t *topLayer = lv_layer_top();
 
-#ifdef KAIROS_BOARD_WAVESHARE_128
-    constexpr lv_coord_t pillW = 112;
-    constexpr lv_coord_t pillH = 18;
-    constexpr lv_coord_t pillY = 10;
-    constexpr lv_coord_t pillPadHor = 8;
-    const lv_font_t *statusFont = &lv_font_montserrat_10;
-#elif defined(KAIROS_BOARD_M5STACK_C152)
     constexpr lv_coord_t pillW = 216;
     constexpr lv_coord_t pillH = 26;
     constexpr lv_coord_t pillY = 16;
     constexpr lv_coord_t pillPadHor = 12;
     const lv_font_t *statusFont = &lv_font_montserrat_14;
-#else
-    constexpr lv_coord_t pillW = 174;
-    constexpr lv_coord_t pillH = 24;
-    constexpr lv_coord_t pillY = 14;
-    constexpr lv_coord_t pillPadHor = 10;
-    const lv_font_t *statusFont = &lv_font_montserrat_14;
-#endif
 
     s_statusPill = lv_obj_create(topLayer);
     lv_obj_set_size(s_statusPill, pillW, pillH);
