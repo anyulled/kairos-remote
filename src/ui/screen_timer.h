@@ -14,6 +14,7 @@ namespace ScreenTimer {
 
 void create(lv_obj_t *parent);
 void setRemainingSeconds(uint32_t seconds);
+void setWarningMinutes(uint8_t warn1Min, uint8_t warn2Min);
 void togglePlayPause();
 void stopAndReset();
 void addMinutes(uint32_t minutes);

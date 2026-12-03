@@ -17,8 +17,8 @@ struct PowerStepResult {
 /**
  * Pure C++17 power policy state machine:
  *  - EMA-filtered battery sampling cadence (5 s)
- *  - Idle PWM dimming to 15% after 10 s, instant restore on touch
- *  - Deep sleep trigger after 15 min idle without active BLE connection
+ *  - Configurable idle dim/Glance timeout (default 10 s; 0 disables auto-dim)
+ *  - Configurable Deep Sleep timeout (default 15 min idle without BLE; can be inhibited e.g. for Wi-Fi)
  */
 class PowerPolicy {
 public:
@@ -34,6 +34,22 @@ public:
         m_lastBatReadUs = nowUs;
         m_filteredMv = (initialMv < 0.0f) ? 0.0f : initialMv;
         m_dimmed = false;
+    }
+
+    void setTimeouts(uint16_t dimTimeoutSec, uint16_t sleepTimeoutMin) {
+        if (dimTimeoutSec == 0U) {
+            m_dimTimeoutUs = 0LL;
+        } else {
+            const uint16_t clampedDim = (dimTimeoutSec < 5U) ? 5U : ((dimTimeoutSec > 300U) ? 300U : dimTimeoutSec);
+            m_dimTimeoutUs = static_cast<int64_t>(clampedDim) * 1000000LL;
+        }
+        const uint16_t clampedSleep =
+            (sleepTimeoutMin < 1U) ? 1U : ((sleepTimeoutMin > 120U) ? 120U : sleepTimeoutMin);
+        m_sleepTimeoutUs = static_cast<int64_t>(clampedSleep) * 60000000LL;
+    }
+
+    void setSleepInhibited(bool inhibited) {
+        m_sleepInhibited = inhibited;
     }
 
     /**
@@ -52,6 +68,19 @@ public:
         m_lastActivityUs = nowUs;
     }
 
+    bool toggleDimmed(int64_t nowUs) {
+        m_lastActivityUs = nowUs;
+        m_dimmed = !m_dimmed;
+        return m_dimmed;
+    }
+
+    bool setDimmed(bool dimmed, int64_t nowUs) {
+        m_lastActivityUs = nowUs;
+        const bool changed = (m_dimmed != dimmed);
+        m_dimmed = dimmed;
+        return changed;
+    }
+
     void recordBatterySample(float rawMv) {
         const float clamped = (rawMv < 0.0f) ? 0.0f : rawMv;
         m_filteredMv = (0.80f * m_filteredMv) + (0.20f * clamped);
@@ -65,13 +94,13 @@ public:
         }
 
         const int64_t idleUs = nowUs - m_lastActivityUs;
-        if (!m_dimmed && idleUs >= DIM_TIMEOUT_US) {
+        if (!m_dimmed && m_dimTimeoutUs > 0LL && idleUs >= m_dimTimeoutUs) {
             m_dimmed = true;
             res.brightnessChanged = true;
             res.targetBrightnessPct = DIM_BRIGHTNESS;
         }
 
-        if (!bleConnected && idleUs >= SLEEP_TIMEOUT_US) {
+        if (!m_sleepInhibited && !bleConnected && idleUs >= m_sleepTimeoutUs) {
             res.enterDeepSleep = true;
         }
         return res;
@@ -86,7 +115,10 @@ private:
     float m_filteredMv = 4000.0f;
     int64_t m_lastActivityUs = 0;
     int64_t m_lastBatReadUs = 0;
+    int64_t m_dimTimeoutUs = DIM_TIMEOUT_US;
+    int64_t m_sleepTimeoutUs = SLEEP_TIMEOUT_US;
     bool m_dimmed = false;
+    bool m_sleepInhibited = false;
 };
 
 } // namespace Kairos

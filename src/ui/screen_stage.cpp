@@ -24,19 +24,6 @@ struct QuadrantSpec {
     uint32_t bgPressedHex;
 };
 
-#ifdef KAIROS_BOARD_WAVESHARE_128
-constexpr lv_coord_t STAGE_QUAD_SIZE = 118;
-constexpr lv_coord_t STAGE_ENTER_SIZE = 74;
-constexpr lv_coord_t STAGE_ENTER_BORDER = 2;
-constexpr lv_coord_t STAGE_ENTER_OUTLINE = 4;
-
-constexpr QuadrantSpec kQuadrants[] = {
-    {StageAction::ESC_OVERVIEW, LV_ALIGN_TOP_LEFT,     14,  14, 0x1C3F60, 0x2563EB},
-    {StageAction::BLACK_SCREEN, LV_ALIGN_TOP_RIGHT,   -14,  14, 0x000000, 0x1E293B},
-    {StageAction::HOME_START,   LV_ALIGN_BOTTOM_LEFT,  14, -14, 0x2D572C, 0x16A34A},
-    {StageAction::FULLSCREEN,   LV_ALIGN_BOTTOM_RIGHT,-14, -14, 0x16535E, 0x0891B2},
-};
-#elif defined(KAIROS_BOARD_M5STACK_C152)
 constexpr lv_coord_t STAGE_QUAD_SIZE = 232;
 constexpr lv_coord_t STAGE_ENTER_SIZE = 144;
 constexpr lv_coord_t STAGE_ENTER_BORDER = 3;
@@ -48,19 +35,6 @@ constexpr QuadrantSpec kQuadrants[] = {
     {StageAction::HOME_START,   LV_ALIGN_BOTTOM_LEFT,  26, -24, 0x2D572C, 0x16A34A},
     {StageAction::FULLSCREEN,   LV_ALIGN_BOTTOM_RIGHT,-26, -24, 0x16535E, 0x0891B2},
 };
-#else
-constexpr lv_coord_t STAGE_QUAD_SIZE = 204;
-constexpr lv_coord_t STAGE_ENTER_SIZE = 126;
-constexpr lv_coord_t STAGE_ENTER_BORDER = 3;
-constexpr lv_coord_t STAGE_ENTER_OUTLINE = 5;
-
-constexpr QuadrantSpec kQuadrants[] = {
-    {StageAction::ESC_OVERVIEW, LV_ALIGN_TOP_LEFT,     22,  22, 0x1C3F60, 0x2563EB},
-    {StageAction::BLACK_SCREEN, LV_ALIGN_TOP_RIGHT,   -22,  22, 0x000000, 0x1E293B},
-    {StageAction::HOME_START,   LV_ALIGN_BOTTOM_LEFT,  22, -22, 0x2D572C, 0x16A34A},
-    {StageAction::FULLSCREEN,   LV_ALIGN_BOTTOM_RIGHT,-22, -22, 0x16535E, 0x0891B2},
-};
-#endif
 
 lv_obj_t *s_quadLabels[4] = {nullptr, nullptr, nullptr, nullptr};
 lv_obj_t *s_okLabel = nullptr;
@@ -99,13 +73,7 @@ void onStageButtonEvent(lv_event_t *e) {
 }
 
 lv_obj_t *createQuadrantSector(lv_obj_t *clipCircle, const QuadrantSpec &spec) {
-#ifdef KAIROS_BOARD_WAVESHARE_128
-    const lv_font_t *titleFont = &lv_font_montserrat_12;
-#elif defined(KAIROS_BOARD_M5STACK_C152)
     const lv_font_t *titleFont = &lv_font_montserrat_22;
-#else
-    const lv_font_t *titleFont = &lv_font_montserrat_18;
-#endif
 
     lv_obj_t *btn = lv_btn_create(clipCircle);
     lv_obj_set_size(btn, STAGE_QUAD_SIZE, STAGE_QUAD_SIZE);
@@ -134,13 +102,7 @@ lv_obj_t *createQuadrantSector(lv_obj_t *clipCircle, const QuadrantSpec &spec) {
 namespace ScreenStage {
 
 void create(lv_obj_t *parent) {
-#ifdef KAIROS_BOARD_WAVESHARE_128
-    const lv_font_t *okFont = &lv_font_montserrat_18;
-#elif defined(KAIROS_BOARD_M5STACK_C152)
     const lv_font_t *okFont = &lv_font_montserrat_28;
-#else
-    const lv_font_t *okFont = &lv_font_montserrat_24;
-#endif
 
     lv_obj_t *clipCircle = lv_obj_create(parent);
     lv_obj_set_size(clipCircle, LCD_WIDTH, LCD_HEIGHT);

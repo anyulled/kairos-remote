@@ -7,26 +7,35 @@ namespace Kairos {
 
 enum class TimerEvent : uint8_t {
     NONE = 0,
-    WARN_2MIN,
-    WARN_1MIN,
+    WARN_10MIN,
+    WARN_5MIN,
     EXPIRED,
 };
 
 /**
  * Pure C++17 countdown timer state machine backed by monotonic microsecond timestamps.
- * Supports live minute increments, 2-minute and 1-minute warning milestones, single-shot
- * expiration notification, and 1.5 s hold-to-reset protection.
+ * Supports live minute increments, configurable warning milestones (default 10m & 5m),
+ * single-shot expiration notification, and 1.5 s hold-to-reset protection.
  */
 class CountdownEngine {
 public:
     static constexpr int64_t HOLD_RESET_US = 1500000LL;
     static constexpr uint64_t MAX_TIMER_MS = 120ULL * 60000ULL;  // 120:00
     static constexpr uint64_t DEFAULT_TIMER_MS = 15ULL * 60000ULL;
-    static constexpr uint64_t AMBER_THRESHOLD_MS = 120000ULL;
-    static constexpr uint64_t ONE_MIN_THRESHOLD_MS = 60000ULL;
+    static constexpr uint64_t DEFAULT_WARN1_MS = 10ULL * 60000ULL;
+    static constexpr uint64_t DEFAULT_WARN2_MS = 5ULL * 60000ULL;
+    static constexpr uint64_t AMBER_FALLBACK_MS = 120000ULL;
 
     explicit CountdownEngine(uint64_t initialMs = DEFAULT_TIMER_MS)
         : m_remainingMs(initialMs > MAX_TIMER_MS ? MAX_TIMER_MS : initialMs) {
+        syncWarningFlags(m_remainingMs);
+    }
+
+    void setWarningMinutes(uint8_t warn1Min, uint8_t warn2Min) {
+        const uint8_t w1 = (warn1Min > 120U) ? 120U : warn1Min;
+        const uint8_t w2 = (warn2Min > 120U) ? 120U : warn2Min;
+        m_warn1Ms = static_cast<uint64_t>(w1) * 60000ULL;
+        m_warn2Ms = static_cast<uint64_t>(w2) * 60000ULL;
         syncWarningFlags(m_remainingMs);
     }
 
@@ -57,7 +66,8 @@ public:
     bool isExpired() const { return m_expired; }
     bool isWarningAmber(int64_t nowUs) const {
         const uint64_t rem = remainingMs(nowUs);
-        return !m_expired && rem > 0 && rem < AMBER_THRESHOLD_MS;
+        const uint64_t amberMs = (m_warn2Ms > 0ULL) ? m_warn2Ms : AMBER_FALLBACK_MS;
+        return !m_expired && rem > 0ULL && rem < amberMs;
     }
 
     void togglePlayPause(int64_t nowUs) {
@@ -109,7 +119,7 @@ public:
     }
 
     /**
-     * Advances timer state and reports milestone transitions (2-min, 1-min, or 00:00).
+     * Advances timer state and reports milestone transitions (10-min, 5-min, or 00:00).
      */
     TimerEvent tickEvent(int64_t nowUs) {
         if (!m_running) {
@@ -118,8 +128,8 @@ public:
         if (nowUs >= m_targetEndUs) {
             m_running = false;
             m_remainingMs = 0;
-            m_warn2MinFired = true;
-            m_warn1MinFired = true;
+            m_warn1Fired = true;
+            m_warn2Fired = true;
             if (!m_expired) {
                 m_expired = true;
                 return TimerEvent::EXPIRED;
@@ -127,14 +137,14 @@ public:
             return TimerEvent::NONE;
         }
         const uint64_t rem = remainingMs(nowUs);
-        if (!m_warn1MinFired && rem <= ONE_MIN_THRESHOLD_MS) {
-            m_warn1MinFired = true;
-            m_warn2MinFired = true;
-            return TimerEvent::WARN_1MIN;
+        if (!m_warn2Fired && m_warn2Ms > 0ULL && rem <= m_warn2Ms) {
+            m_warn2Fired = true;
+            m_warn1Fired = true;
+            return TimerEvent::WARN_5MIN;
         }
-        if (!m_warn2MinFired && rem <= AMBER_THRESHOLD_MS) {
-            m_warn2MinFired = true;
-            return TimerEvent::WARN_2MIN;
+        if (!m_warn1Fired && m_warn1Ms > 0ULL && rem <= m_warn1Ms) {
+            m_warn1Fired = true;
+            return TimerEvent::WARN_10MIN;
         }
         return TimerEvent::NONE;
     }
@@ -160,8 +170,8 @@ public:
             m_running = false;
             m_expired = false;
             m_remainingMs = 0;
-            m_warn2MinFired = true;
-            m_warn1MinFired = true;
+            m_warn1Fired = true;
+            m_warn2Fired = true;
             return true;
         }
         return false;
@@ -188,16 +198,18 @@ public:
 
 private:
     void syncWarningFlags(uint64_t remMs) {
-        m_warn2MinFired = (remMs <= AMBER_THRESHOLD_MS);
-        m_warn1MinFired = (remMs <= ONE_MIN_THRESHOLD_MS);
+        m_warn1Fired = (m_warn1Ms == 0ULL) || (remMs <= m_warn1Ms);
+        m_warn2Fired = (m_warn2Ms == 0ULL) || (remMs <= m_warn2Ms);
     }
 
     uint64_t m_remainingMs = DEFAULT_TIMER_MS;
+    uint64_t m_warn1Ms = DEFAULT_WARN1_MS;
+    uint64_t m_warn2Ms = DEFAULT_WARN2_MS;
     int64_t m_targetEndUs = 0;
     bool m_running = false;
     bool m_expired = false;
-    bool m_warn2MinFired = false;
-    bool m_warn1MinFired = false;
+    bool m_warn1Fired = false;
+    bool m_warn2Fired = false;
     int64_t m_stopPressStartUs = 0;
     bool m_resetTriggered = false;
 };

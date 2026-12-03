@@ -1,0 +1,8 @@
+#ifndef KAIROS_APP_VERSION_H
+#define KAIROS_APP_VERSION_H
+
+#ifndef KAIROS_APP_VERSION
+#define KAIROS_APP_VERSION "1.0.0"
+#endif
+
+#endif // KAIROS_APP_VERSION_H

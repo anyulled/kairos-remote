@@ -82,11 +82,11 @@ void timerTickCb(lv_timer_t *timer) {
     const int64_t nowUs = esp_timer_get_time();
     const Kairos::TimerEvent ev = s_engine.tickEvent(nowUs);
     switch (ev) {
-        case Kairos::TimerEvent::WARN_2MIN:
-            HapticAudio::playWarning(1);
-            break;
-        case Kairos::TimerEvent::WARN_1MIN:
+        case Kairos::TimerEvent::WARN_10MIN:
             HapticAudio::playWarning(2);
+            break;
+        case Kairos::TimerEvent::WARN_5MIN:
+            HapticAudio::playWarning(3);
             break;
         case Kairos::TimerEvent::EXPIRED:
             HapticAudio::playAlarm();
@@ -149,16 +149,8 @@ void onAddMinutesClicked(lv_event_t *e) {
 }
 
 void createQuickAddButton(lv_obj_t *parent, uint32_t minutes, const char *text, int16_t offX, int16_t offY) {
-#ifdef KAIROS_BOARD_WAVESHARE_128
-    constexpr lv_coord_t addSize = 48;
-    const lv_font_t *addFont = &lv_font_montserrat_10;
-#elif defined(KAIROS_BOARD_M5STACK_C152)
     constexpr lv_coord_t addSize = 90;
     const lv_font_t *addFont = &lv_font_montserrat_20;
-#else
-    constexpr lv_coord_t addSize = 80;
-    const lv_font_t *addFont = &lv_font_montserrat_18;
-#endif
 
     lv_obj_t *btn = lv_btn_create(parent);
     lv_obj_set_size(btn, addSize, addSize);
@@ -187,21 +179,6 @@ void createQuickAddButton(lv_obj_t *parent, uint32_t minutes, const char *text, 
 namespace ScreenTimer {
 
 void create(lv_obj_t *parent) {
-#ifdef KAIROS_BOARD_WAVESHARE_128
-    const lv_font_t *timeFont = &lv_font_montserrat_36;
-    constexpr lv_coord_t timeLetterSpace = 2;
-    constexpr lv_coord_t timeOffY = -54;
-    constexpr lv_coord_t pillW = 102;
-    constexpr lv_coord_t pillH = 48;
-    constexpr lv_coord_t pillRadius = 24;
-    constexpr lv_coord_t pillOffX = 54;
-    constexpr lv_coord_t pillOffY = 4;
-    const lv_font_t *pillFont = &lv_font_montserrat_12;
-    constexpr lv_coord_t quickOffX = 54;
-    constexpr lv_coord_t quickOffY = 62;
-    const lv_font_t *hintFont = &lv_font_montserrat_10;
-    constexpr lv_coord_t hintOffY = -8;
-#elif defined(KAIROS_BOARD_M5STACK_C152)
     const lv_font_t *timeFont = &lv_font_montserrat_48;
     constexpr lv_coord_t timeLetterSpace = 4;
     constexpr lv_coord_t timeOffY = -110;
@@ -215,21 +192,6 @@ void create(lv_obj_t *parent) {
     constexpr lv_coord_t quickOffY = 122;
     const lv_font_t *hintFont = &lv_font_montserrat_14;
     constexpr lv_coord_t hintOffY = -16;
-#else
-    const lv_font_t *timeFont = &lv_font_montserrat_48;
-    constexpr lv_coord_t timeLetterSpace = 3;
-    constexpr lv_coord_t timeOffY = -96;
-    constexpr lv_coord_t pillW = 174;
-    constexpr lv_coord_t pillH = 84;
-    constexpr lv_coord_t pillRadius = 42;
-    constexpr lv_coord_t pillOffX = 92;
-    constexpr lv_coord_t pillOffY = 6;
-    const lv_font_t *pillFont = &lv_font_montserrat_20;
-    constexpr lv_coord_t quickOffX = 92;
-    constexpr lv_coord_t quickOffY = 108;
-    const lv_font_t *hintFont = &lv_font_montserrat_14;
-    constexpr lv_coord_t hintOffY = -14;
-#endif
 
 #if KAIROS_HAS_RTC
     s_clockLabel = lv_label_create(parent);
@@ -297,6 +259,11 @@ void create(lv_obj_t *parent) {
 
 void setRemainingSeconds(uint32_t seconds) {
     s_engine.setRemainingSeconds(seconds);
+    refreshTimerUi(esp_timer_get_time());
+}
+
+void setWarningMinutes(uint8_t warn1Min, uint8_t warn2Min) {
+    s_engine.setWarningMinutes(warn1Min, warn2Min);
     refreshTimerUi(esp_timer_get_time());
 }
 

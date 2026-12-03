@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Kairos-remote — BLE HID Touch Controller &amp; Stage Timer</title>
+    <title>Kairos-remote — M5Stack StopWatch C152 BLE HID Presenter</title>
     <meta
       name="description"
-      content="Open-source circular BLE HID presentation controller for reveal.js supporting Waveshare ESP32-S3-Touch-LCD-1.46, Waveshare 1.28, and M5Stack StopWatch C152 AMOLED with LVGL 8.4, haptics, EN/ES/CA i18n, RTC, and 3D-printable enclosure."
+      content="Open-source circular BLE HID presentation controller for reveal.js exclusively built for M5Stack StopWatch C152 (468x468 AMOLED, LVGL 8.4, 60 FPS DMA+TE, BMI270 IMU Glance, Wi-Fi Phone Configurator, EN/ES/CA i18n, and RX8130CE RTC)."
     />
     <style>
       :root {
@@ -97,7 +97,7 @@
       .hero {
         padding: 56px 0 40px;
         display: grid;
-        grid-template-columns: 1.05fr 0.95fr;
+        grid-template-columns: 1.1fr 0.9fr;
         gap: 36px;
         align-items: center;
       }
@@ -114,14 +114,14 @@
       }
       h1 {
         margin: 0 0 14px;
-        font-size: clamp(2.1rem, 4vw, 3.1rem);
+        font-size: clamp(2.1rem, 4vw, 3.05rem);
         line-height: 1.12;
         letter-spacing: -0.02em;
       }
       .lead {
         margin: 0 0 26px;
         color: var(--muted);
-        font-size: 1.08rem;
+        font-size: 1.06rem;
       }
       .cta-row {
         display: flex;
@@ -157,21 +157,15 @@
         background: var(--bg-elev);
       }
       .hero-media img,
-      .model-img,
       .strip-img {
         display: block;
         width: 100%;
         height: auto;
       }
-      .model-img {
-        border-radius: 12px;
-        border: 1px solid var(--border);
-        margin-bottom: 14px;
-      }
       .strip-img {
         border-radius: 14px;
         border: 1px solid var(--border);
-        margin-top: 18px;
+        margin-top: 22px;
       }
 
       section { padding: 48px 0; border-top: 1px solid var(--border); }
@@ -185,11 +179,6 @@
         color: var(--muted);
       }
 
-      .models-grid {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 22px;
-      }
       .screens-grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
@@ -280,7 +269,6 @@
       }
       @media (max-width: 900px) {
         .hero { grid-template-columns: 1fr; padding-top: 32px; }
-        .models-grid { grid-template-columns: 1fr; }
         .screens-grid { grid-template-columns: 1fr; }
         .features-grid { grid-template-columns: 1fr; }
       }
@@ -294,13 +282,11 @@
           <span>Kairos-remote</span>
         </div>
         <nav class="nav-links" aria-label="Navegación principal">
-          <a href="#models" data-lang="es">Modelos</a>
-          <a href="#models" data-lang="en">Models</a>
           <a href="#screens" data-lang="es">Pantallas</a>
           <a href="#screens" data-lang="en">Screens</a>
-          <a href="#buttons" data-lang="es">Botones C152</a>
-          <a href="#buttons" data-lang="en">C152 Buttons</a>
-          <a href="#hardware">Hardware</a>
+          <a href="#buttons" data-lang="es">Botones</a>
+          <a href="#buttons" data-lang="en">Buttons</a>
+          <a href="#hardware">Hardware &amp; Wi-Fi</a>
           <a href="#quickstart" data-lang="es">Inicio rápido</a>
           <a href="#quickstart" data-lang="en">Quick Start</a>
           <a href="./demo/" data-lang="es">Demo reveal.js</a>
@@ -316,102 +302,35 @@
     <main class="container">
       <div class="hero">
         <div>
-          <span class="pill">ESP32-S3 · LVGL 8.4 · BLE 5.0 HID · reveal.js</span>
-          <h1 data-lang="es">Controlador táctil circular con temporizador de escenario</h1>
-          <h1 data-lang="en">Circular BLE HID touch presenter with built-in stage timer</h1>
+          <span class="pill">M5Stack StopWatch C152 · ESP32-S3 · AMOLED 60 FPS · BLE 5.0 HID</span>
+          <h1 data-lang="es">Controlador táctil AMOLED con temporizador y configuración Wi-Fi</h1>
+          <h1 data-lang="en">Circular AMOLED BLE HID presenter with stage timer &amp; Wi-Fi setup</h1>
           <p class="lead" data-lang="es">
-            Sustituye los pasadores de dos botones por una pantalla circular táctil compatible con
-            <strong>Waveshare 1.46"</strong>, <strong>Waveshare 1.28"</strong> y
-            <strong>M5Stack StopWatch C152 (AMOLED)</strong>. Se empareja como teclado Bluetooth estándar
-            sin drivers e integra navegación 2D para <code>reveal.js</code>, vibración, soporte EN/ES/CA, RTC y carcasa 3D.
+            Diseñado en exclusiva para el <strong>M5Stack StopWatch Dev Kit (C152)</strong>. Se empareja como teclado Bluetooth sin drivers e integra navegación 2D para <code>reveal.js</code>, patrones de vibración (10m / 5m / 00:00), Glance por botón rojo o IMU <code>BMI270</code> boca abajo, portal web móvil por Wi-Fi, idioma <code>EN/ES/CA</code> y reloj RTC <code>RX8130CE</code>.
           </p>
           <p class="lead" data-lang="en">
-            Replaces conventional two-button clickers with a circular touchscreen controller targeting
-            <strong>Waveshare 1.46"</strong>, <strong>Waveshare 1.28"</strong>, and
-            <strong>M5Stack StopWatch C152 (AMOLED)</strong>. Pairs as a standard driverless Bluetooth HID keyboard
-            with 2D <code>reveal.js</code> navigation, haptics, EN/ES/CA UI, RTC clock, and a 3D-printable shell.
+            Purpose-built for the <strong>M5Stack StopWatch Dev Kit (C152)</strong>. Pairs as a driverless Bluetooth HID keyboard with 2D <code>reveal.js</code> navigation, silent haptic patterns (10m / 5m / 00:00), red-button &amp; face-down <code>BMI270</code> IMU Glance, phone Wi-Fi web configurator, <code>EN/ES/CA</code> UI, and <code>RX8130CE</code> RTC clock.
           </p>
           <div class="cta-row">
             <a class="btn btn-primary" href="./demo/" data-lang="es">Probar Demo reveal.js</a>
             <a class="btn btn-primary" href="./demo/" data-lang="en">Launch reveal.js Demo</a>
-            <a class="btn btn-secondary" href="https://github.com/anyulled/kairos-remote" data-lang="es">Ver en GitHub</a>
-            <a class="btn btn-secondary" href="https://github.com/anyulled/kairos-remote" data-lang="en">View on GitHub</a>
+            <a class="btn btn-secondary" href="https://github.com/anyulled/kairos-remote/releases" data-lang="es">Descargar Firmware (Releases)</a>
+            <a class="btn btn-secondary" href="https://github.com/anyulled/kairos-remote/releases" data-lang="en">Download Firmware (Releases)</a>
           </div>
         </div>
         <div class="hero-media">
-          <img src="./assets/kairos-remote-hero.png" alt="Kairos-remote hardware render" />
+          <img src="./assets/model_m5stack_c152.png" alt="M5Stack StopWatch C152 running Kairos-remote" />
         </div>
       </div>
 
-      <section id="models">
-        <h2 data-lang="es">Placas Soportadas (3 Objetivos PlatformIO)</h2>
-        <h2 data-lang="en">Supported Hardware Models (3 PlatformIO Targets)</h2>
-        <p class="section-sub" data-lang="es">
-          Un mismo núcleo LVGL y BLE HID adaptado automáticamente a cada resolución, panel, controlador táctil y periféricos integrados.
-        </p>
-        <p class="section-sub" data-lang="en">
-          A shared LVGL &amp; BLE HID core tailored to each board's display geometry, touch controller, audio/haptics, and power IC.
-        </p>
-
-        <div class="models-grid">
-          <article class="card">
-            <img class="model-img" src="./assets/kairos-remote-hero.png" alt="Waveshare ESP32-S3-Touch-LCD-1.46" />
-            <h3>Waveshare 1.46"</h3>
-            <p><code>waveshare_esp32s3_146</code></p>
-            <ul data-lang="es">
-              <li>IPS <code>412×412</code> QSPI (<code>SPD2010</code>)</li>
-              <li>Altavoz I2S <code>PCM5101</code> + expansor <code>TCA9554</code></li>
-              <li>Carcasa 3D imprimible + LiPo 350–500 mAh</li>
-            </ul>
-            <ul data-lang="en">
-              <li><code>412×412</code> QSPI IPS (<code>SPD2010</code>)</li>
-              <li><code>PCM5101</code> I2S speaker + <code>TCA9554</code> expander</li>
-              <li>3D-printable pebble shell + 350–500 mAh LiPo</li>
-            </ul>
-          </article>
-
-          <article class="card">
-            <img class="model-img" src="./assets/model_waveshare_128.png" alt="Waveshare ESP32-S3-Touch-LCD-1.28" />
-            <h3>Waveshare 1.28"</h3>
-            <p><code>waveshare_esp32s3_128</code></p>
-            <ul data-lang="es">
-              <li>IPS <code>240×240</code> SPI (<code>GC9A01A</code>)</li>
-              <li>Táctil capacitivo <code>CST816S</code></li>
-              <li>Modo silencioso compacto + despertar por <code>BOOT</code></li>
-            </ul>
-            <ul data-lang="en">
-              <li><code>240×240</code> SPI IPS (<code>GC9A01A</code>)</li>
-              <li><code>CST816S</code> capacitive touch</li>
-              <li>Ultra-compact silent build + <code>BOOT</code> wakeup</li>
-            </ul>
-          </article>
-
-          <article class="card">
-            <img class="model-img" src="./assets/model_m5stack_c152.png" alt="M5Stack StopWatch C152" />
-            <h3>M5Stack StopWatch C152</h3>
-            <p><code>m5stack_stopwatch_c152</code></p>
-            <ul data-lang="es">
-              <li>AMOLED 1.75" <code>468×468</code> QSPI 80 MHz DMA + TE</li>
-              <li>Vibración lineal, <code>ES8311</code> altavoz, <code>BtnA</code>/<code>BtnB</code></li>
-              <li><code>RX8130CE</code> RTC, <code>M5PM1</code> PMIC + Stage Glance</li>
-            </ul>
-            <ul data-lang="en">
-              <li>1.75" <code>468×468</code> QSPI 80 MHz DMA + TE AMOLED</li>
-              <li>Linear vibration motor, <code>ES8311</code> speaker, <code>BtnA</code>/<code>BtnB</code></li>
-              <li><code>RX8130CE</code> RTC, <code>M5PM1</code> PMIC + Stage Glance</li>
-            </ul>
-          </article>
-        </div>
-      </section>
-
       <section id="screens">
-        <h2 data-lang="es">Las Vistas Táctiles (LVGL 8.4)</h2>
-        <h2 data-lang="en">Swipeable LVGL 8.4 Views</h2>
+        <h2 data-lang="es">Las 5 Vistas Táctiles (LVGL 8.4 · 80 MHz DMA + TE)</h2>
+        <h2 data-lang="en">5 Swipeable LVGL 8.4 Views (80 MHz DMA + TE)</h2>
         <p class="section-sub" data-lang="es">
-          Capturas reales renderizadas desde el firmware. Desliza horizontalmente para alternar entre vistas; la M5Stack C152 añade la pantalla de Dispositivo y todas las placas incluyen Sobre mí con QR de LinkedIn.
+          Capturas reales renderizadas desde el firmware a 468×468. Desliza horizontalmente para alternar entre las cinco pantallas o usa los botones físicos laterales.
         </p>
         <p class="section-sub" data-lang="en">
-          Pixel-accurate captures rendered directly from the firmware LVGL 8.4 engine. Swipe horizontally between views; M5Stack C152 adds a Device &amp; Power screen and all boards include About Me with LinkedIn QR.
+          Pixel-accurate 468×468 captures rendered directly from the firmware LVGL 8.4 engine. Swipe horizontally or use the physical side buttons.
         </p>
 
         <div class="screens-grid">
@@ -448,56 +367,55 @@
             <h3 data-lang="es">3. Cronómetro</h3>
             <h3 data-lang="en">3. Stage Timer</h3>
             <ul data-lang="es">
-              <li>Hasta <code>120:00</code> + fecha/hora RTC en reposo.</li>
-              <li>Avisos hápticos a <code>02:00</code>, <code>01:00</code> y <code>00:00</code>.</li>
+              <li>Hasta <code>120:00</code> + reloj/fin RTC.</li>
+              <li>Vibración: 2 pulsos (<code>10m</code>), 3 (<code>5m</code>), largo (<code>00:00</code>).</li>
             </ul>
             <ul data-lang="en">
-              <li>Up to <code>120:00</code> + RTC date/time in Glance.</li>
-              <li>Haptic warnings at <code>02:00</code>, <code>01:00</code> &amp; <code>00:00</code>.</li>
+              <li>Up to <code>120:00</code> + RTC clock &amp; end time.</li>
+              <li>Haptics: 2 pulses (<code>10m</code>), 3 (<code>5m</code>), long (<code>00:00</code>).</li>
             </ul>
           </article>
 
           <article class="card">
-            <img class="screen-img" src="./assets/screen4_device_c152.png" alt="Pantalla 4: Menú y Energía" />
-            <h3 data-lang="es">4. Menú (EN/ES/CA)</h3>
-            <h3 data-lang="en">4. Menu (EN/ES/CA)</h3>
+            <img class="screen-img" src="./assets/screen4_device_c152.png" alt="Pantalla 4: Menú y Wi-Fi" />
+            <h3 data-lang="es">4. Menú &amp; Wi-Fi</h3>
+            <h3 data-lang="en">4. Menu &amp; Wi-Fi</h3>
             <ul data-lang="es">
-              <li>Selector 3 idiomas persistido en NVS.</li>
-              <li>Carga <code>185/425 mA</code> y apagado 1.5 s (C152).</li>
+              <li>Idioma <code>EN/ES/CA</code> persistido en NVS.</li>
+              <li>Carga <code>185/425 mA</code>, portal <code>WIFI CONFIG</code> y apagado 1.5 s.</li>
             </ul>
             <ul data-lang="en">
-              <li>Persistent 3-way language switch.</li>
-              <li><code>185/425 mA</code> charge &amp; 1.5 s power-off (C152).</li>
+              <li>Persistent 3-way <code>EN/ES/CA</code> language switch.</li>
+              <li><code>185/425 mA</code> charge, <code>WIFI CONFIG</code> AP &amp; 1.5 s power-off.</li>
             </ul>
           </article>
 
           <article class="card">
-            <img class="screen-img" src="./assets/screen_about.png" alt="Pantalla Sobre mí con QR de LinkedIn" />
-            <h3 data-lang="es">4/5. Sobre mí (QR)</h3>
-            <h3 data-lang="en">4/5. About Me (QR)</h3>
+            <img class="screen-img" src="./assets/screen_about.png" alt="Pantalla 5: Sobre mí con versión y QR" />
+            <h3 data-lang="es">5. Sobre mí (QR)</h3>
+            <h3 data-lang="en">5. About Me (QR)</h3>
             <ul data-lang="es">
-              <li>Código QR nativo (<code>lv_qrcode</code>) a LinkedIn.</li>
-              <li>Anyul Rivas · <code>@anyulled</code> en todas las placas.</li>
+              <li>Cabecera <code>Kairos Remote v1.0.0</code>.</li>
+              <li>QR, nombre y handle editables por Wi-Fi.</li>
             </ul>
             <ul data-lang="en">
-              <li>Native <code>lv_qrcode</code> LinkedIn profile card.</li>
-              <li>Anyul Rivas · <code>@anyulled</code> on all 3 boards.</li>
+              <li><code>Kairos Remote v1.0.0</code> version badge.</li>
+              <li>QR, name &amp; handle editable via Wi-Fi Web UI.</li>
             </ul>
           </article>
         </div>
 
-        <img class="strip-img" src="./assets/screens_preview_c152.png" alt="M5Stack C152 5 LVGL Screens" />
-        <img class="strip-img" src="./assets/screens_preview_128.png" alt="Waveshare 1.28 5 LVGL Screens" />
+        <img class="strip-img" src="./assets/screens_preview_c152.png" alt="M5Stack StopWatch C152 5 LVGL Screens" />
       </section>
 
       <section id="buttons">
-        <h2 data-lang="es">Botones Físicos M5Stack C152 (Por Pantalla)</h2>
-        <h2 data-lang="en">M5Stack C152 Side Buttons (Per-Screen Mapping)</h2>
+        <h2 data-lang="es">Botones Físicos y Modo Stage Glance</h2>
+        <h2 data-lang="en">Physical Buttons &amp; Stage Glance Control</h2>
         <p class="section-sub" data-lang="es">
-          Mantener <code>BtnA + BtnB</code> (<code>600 ms</code>) regresa a la <strong>Pantalla 1 (Navegación)</strong> desde cualquier vista (incluyendo Stage Glance atenuado).
+          Mantener <code>BtnA + BtnB</code> (<code>600 ms</code>) regresa a la <strong>Pantalla 1</strong> desde cualquier vista. Una <strong>pulsación corta del botón rojo superior</strong> alterna <strong>Stage Glance</strong> en cualquier momento (doble clic apaga por hardware).
         </p>
         <p class="section-sub" data-lang="en">
-          Holding <code>BtnA + BtnB</code> (<code>600 ms</code>) returns to <strong>Screen 1 (Navigation)</strong> from any view (including dimmed Stage Glance).
+          Holding <code>BtnA + BtnB</code> (<code>600 ms</code>) returns to <strong>Screen 1</strong> from any screen. A <strong>short press on the top red button</strong> toggles <strong>Stage Glance</strong> anytime (double-click powers off).
         </p>
 
         <table>
@@ -552,8 +470,8 @@
               <td data-lang="en"><code>+10 min</code> (up to 120m)</td>
             </tr>
             <tr>
-              <td data-lang="es"><strong>4 · Menú / Dispositivo</strong></td>
-              <td data-lang="en"><strong>4 · Menu / Device</strong></td>
+              <td data-lang="es"><strong>4 · Menú / Wi-Fi</strong></td>
+              <td data-lang="en"><strong>4 · Menu / Wi-Fi</strong></td>
               <td>—</td>
               <td>—</td>
               <td data-lang="es">Inicio (Pantalla 1)</td>
@@ -586,38 +504,34 @@
       </section>
 
       <section id="hardware">
-        <h2 data-lang="es">Arquitectura, Sensores C152 y Carcasa 3D</h2>
-        <h2 data-lang="en">Hardware Architecture, C152 Sensors &amp; 3D Enclosure</h2>
+        <h2 data-lang="es">Sensores C152, Vibración y Configurador Web Wi-Fi</h2>
+        <h2 data-lang="en">C152 Sensors, Haptics &amp; Phone Wi-Fi Web Configurator</h2>
         <p class="section-sub" data-lang="es">
-          Diseñado para tres placas ESP32-S3: desde la carcasa pebble imprimible para Waveshare 1.46" hasta el formato reloj AMOLED todo-en-uno del M5Stack C152.
+          Aprovecha todo el hardware integrado del M5Stack StopWatch C152 para una experiencia de escenario silenciosa y configurable sin recompilar.
         </p>
         <p class="section-sub" data-lang="en">
-          Engineered across three ESP32-S3 targets: from the support-free 3D-printed shell on Waveshare 1.46" to the all-in-one AMOLED wearable M5Stack C152.
+          Leverages every integrated M5Stack StopWatch C152 peripheral for silent stage feedback and phone-based setup with zero recompiling.
         </p>
 
         <div class="features-grid" style="margin-bottom: 24px;">
           <div class="card">
-            <h3 data-lang="es">Audio, Vibración y AMOLED Stage Glance</h3>
-            <h3 data-lang="en">Haptic Vibration, Audio &amp; AMOLED Glance</h3>
+            <h3 data-lang="es">Configurador Web desde el Móvil (Wi-Fi)</h3>
+            <h3 data-lang="en">Phone Web Configurator over Wi-Fi</h3>
             <p data-lang="es">
-              DAC <code>PCM5101</code> (1.46") o códec <code>ES8311</code> + motor lineal (C152) con avisos silenciosos a <code>02:00</code> y <code>01:00</code>.
-              Tras 10 s de reposo, C152 entra en modo <strong>Stage Glance</strong> negro puro (<code>#000000</code> al 25%) con fecha/hora RTC cuando no hay temporizador.
+              Pulsa <code>WIFI CONFIG</code> en el Menú para abrir la red <code>Kairos-Setup</code> (clave <code>kairos1234</code>, <code>http://192.168.4.1/</code>). Permite cambiar idioma, sonido, vibración, carga rápida, IMU, tiempos/brillo de Glance, avisos de cronómetro, QR/perfil de Sobre mí y <strong>sincronizar la hora RTC con el móvil en 1 toque</strong>.
             </p>
             <p data-lang="en">
-              <code>PCM5101</code> DAC (1.46") or <code>ES8311</code> codec + linear motor (C152) with silent <code>02:00</code> and <code>01:00</code> haptic cues.
-              After 10 s idle, C152 switches to pure-black <strong>Stage Glance</strong> (<code>#000000</code> at 25%) showing RTC date &amp; time when no timer is active.
+              Tap <code>WIFI CONFIG</code> in Menu to open SoftAP <code>Kairos-Setup</code> (password <code>kairos1234</code>, <code>http://192.168.4.1/</code>). Configure language, audio, haptics, fast charge, IMU Glance, power timings, timer alerts, About QR profile, and <strong>1-tap phone RTC clock sync</strong>.
             </p>
           </div>
           <div class="card">
-            <h3 data-lang="es">Botones Físicos C152 y Carcasa 3D (1.46")</h3>
-            <h3 data-lang="en">C152 Physical Buttons &amp; 3D Enclosure (1.46")</h3>
+            <h3 data-lang="es">IMU Boca Abajo/Arriba y Patrones Hápticos</h3>
+            <h3 data-lang="en">Face-Down/Up IMU Glance &amp; Haptic Cues</h3>
             <p data-lang="es">
-              En C152, <code>BtnA</code>/<code>BtnB</code> adaptan su función a cada pantalla (incluyendo <code>-5m</code>/<code>+5m</code>/<code>+10m</code> continuos en Cronómetro), <code>BtnA+BtnB</code> vuelve a Pantalla 1 y la pantalla corre por QSPI 80 MHz DMA + TE VSync a 60 FPS.
-              Para Waveshare 1.46", CAD paramétrico en <a href="https://github.com/anyulled/kairos-remote/tree/main/hardware/enclosure"><code>hardware/enclosure/</code></a>.
+              El acelerómetro <code>BMI270</code> activa Stage Glance al apoyar el reloj boca abajo y lo despierta al levantarlo boca arriba. El motor lineal emite <strong>2 pulsos cortos</strong> a 10 min, <strong>3 pulsos cortos</strong> a 5 min y <strong>1 pulso largo</strong> en <code>00:00</code>.
             </p>
             <p data-lang="en">
-              On C152, <code>BtnA</code>/<code>BtnB</code> map per screen (including repeating <code>-5m</code>/<code>+5m</code>/<code>+10m</code> in Timer), <code>BtnA+BtnB</code> returns to Screen 1, and QSPI runs at 80 MHz DMA + TE VSync for tear-free 60 FPS.
-              For Waveshare 1.46", parametric CAD lives in <a href="https://github.com/anyulled/kairos-remote/tree/main/hardware/enclosure"><code>hardware/enclosure/</code></a>.
+              The <code>BMI270</code> IMU automatically enters Stage Glance when placed face-down and wakes when flipped face-up. The linear motor emits <strong>2 short pulses</strong> at 10 min left, <strong>3 short pulses</strong> at 5 min left, and <strong>1 long pulse</strong> at <code>00:00</code>.
             </p>
           </div>
         </div>
@@ -625,53 +539,60 @@
         <table>
           <thead>
             <tr>
-              <th data-lang="es">Placa</th>
-              <th data-lang="en">Board</th>
-              <th data-lang="es">Pantalla / Táctil</th>
-              <th data-lang="en">Display / Touch</th>
-              <th data-lang="es">Audio / Háptica / Sensores</th>
-              <th data-lang="en">Audio / Haptics / Sensors</th>
+              <th data-lang="es">Subsistema</th>
+              <th data-lang="en">Subsystem</th>
+              <th data-lang="es">Hardware / Pines</th>
+              <th data-lang="en">Hardware / Pins</th>
+              <th data-lang="es">Función en Kairos-remote</th>
+              <th data-lang="en">Role in Kairos-remote</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><code>waveshare_esp32s3_146</code></td>
-              <td><code>SPD2010</code> 412×412 QSPI · <code>0x53</code> + <code>TCA9554</code></td>
-              <td data-lang="es"><code>PCM5101</code> I2S · ADC LiPo <code>GPIO 8</code> · <code>PWR 6</code></td>
-              <td data-lang="en"><code>PCM5101</code> I2S · LiPo ADC <code>GPIO 8</code> · <code>PWR 6</code></td>
+              <td>MCU &amp; Radio</td>
+              <td><code>ESP32-S3R8</code> (16 MB Flash · 8 MB PSRAM)</td>
+              <td data-lang="es">BLE 5.0 HID Keyboard + Wi-Fi SoftAP bajo demanda</td>
+              <td data-lang="en">BLE 5.0 HID Keyboard + on-demand Wi-Fi SoftAP</td>
             </tr>
             <tr>
-              <td><code>waveshare_esp32s3_128</code></td>
-              <td><code>GC9A01A</code> 240×240 SPI · <code>CST816S</code> <code>0x15</code></td>
-              <td data-lang="es">Sin altavoz · ADC LiPo <code>GPIO 1</code> · <code>BOOT 0</code></td>
-              <td data-lang="en">Silent · LiPo ADC <code>GPIO 1</code> · <code>BOOT 0</code></td>
+              <td data-lang="es">Pantalla AMOLED</td>
+              <td data-lang="en">AMOLED Display</td>
+              <td><code>CO5300</code> 468×468 QSPI 80 MHz + <code>TE GPIO 38</code></td>
+              <td data-lang="es">Renderizado LVGL a 60 FPS sin tearing + Stage Glance negro puro</td>
+              <td data-lang="en">Tear-free 60 FPS LVGL rendering + true-black Stage Glance</td>
             </tr>
             <tr>
-              <td><code>m5stack_stopwatch_c152</code></td>
-              <td><code>CO5300</code> 468×468 QSPI 80 MHz DMA + TE · <code>CST820B</code>/<code>CST9217</code></td>
-              <td data-lang="es"><code>ES8311</code> altavoz · Motor <code>IO9</code> · <code>M5PM1</code> · <code>RX8130CE</code> · <code>BtnA/B</code></td>
-              <td data-lang="en"><code>ES8311</code> spk · Motor <code>IO9</code> · <code>M5PM1</code> · <code>RX8130CE</code> · <code>BtnA/B</code></td>
+              <td data-lang="es">Sensores I2C</td>
+              <td data-lang="en">I2C Sensors</td>
+              <td><code>CST820B</code> (<code>0x15</code>) · <code>RX8130CE</code> (<code>0x32</code>) · <code>BMI270</code> (<code>0x68</code>)</td>
+              <td data-lang="es">Táctil capacitivo, reloj calendario hardware y postura Glance</td>
+              <td data-lang="en">Capacitive touch, hardware calendar clock &amp; Glance posture</td>
+            </tr>
+            <tr>
+              <td data-lang="es">Energía, Audio y Botones</td>
+              <td data-lang="en">Power, Audio &amp; Buttons</td>
+              <td><code>M5PM1</code> (<code>0x6E</code>) · <code>M5IOE1</code> (<code>0x4F</code>) · <code>ES8311</code> · <code>BtnA/B</code></td>
+              <td data-lang="es">Botón rojo Glance, carga 185/425 mA, altavoz + motor lineal <code>IO9</code></td>
+              <td data-lang="en">Red button Glance toggle, 185/425 mA charge, speaker + <code>IO9</code> motor</td>
             </tr>
           </tbody>
         </table>
       </section>
 
       <section id="quickstart">
-        <h2 data-lang="es">Compilación, Tests y Análisis Estático</h2>
-        <h2 data-lang="en">Build, Unit Tests &amp; Static Analysis</h2>
+        <h2 data-lang="es">Compilación, Releases Automáticos y Tests</h2>
+        <h2 data-lang="en">Build, Automatic Releases &amp; Static Analysis</h2>
         <p class="section-sub" data-lang="es">
-          Validado en CI con 19 pruebas unitarias nativas, <code>cppcheck</code> y compilación estricta (<code>-Wall -Wextra -Wshadow -Werror</code>) para las 3 placas.
+          Validado en CI con 21 pruebas unitarias nativas, <code>cppcheck</code> y compilación estricta (<code>-Wall -Wextra -Wshadow -Werror</code>). Cada merge a <code>main</code> publica automáticamente un GitHub Release con el binario fusionado listo para flashear.
         </p>
         <p class="section-sub" data-lang="en">
-          Continuously verified with 19 host unit tests, <code>cppcheck</code> static analysis, and strict firmware builds (<code>-Wall -Wextra -Wshadow -Werror</code>) across all 3 boards.
+          Continuously verified with 21 host unit tests, <code>cppcheck</code> static analysis, and strict firmware builds (<code>-Wall -Wextra -Wshadow -Werror</code>). Every merge to <code>main</code> automatically publishes a tagged GitHub Release with merged &amp; standalone firmware binaries.
         </p>
         <pre><code>git clone https://github.com/anyulled/kairos-remote.git
 cd kairos-remote
 
 pio test -e native
 pio check -e m5stack_stopwatch_c152 --skip-packages --fail-on-defect=low --fail-on-defect=medium --fail-on-defect=high
-pio run -e waveshare_esp32s3_146 -t upload
-pio run -e waveshare_esp32s3_128 -t upload
 pio run -e m5stack_stopwatch_c152 -t upload</code></pre>
       </section>
     </main>

@@ -39,46 +39,55 @@ TaskHandle_t s_audioTask = nullptr;
 volatile bool s_muted = false;
 volatile bool s_speakerSuspended = false;
 volatile bool s_audioWriting = false;
+bool s_vibrationEnabled = true;
 bool s_speakerInstalled = false;
 bool s_ready = false;
 
 #if KAIROS_HAS_VIBRATION
-enum class VibPattern : uint8_t {
-    NONE = 0,
-    SINGLE_PULSE,
-    WARN2_P1,
-    WARN2_GAP,
-    WARN2_P2,
-    ALARM_P1,
-    ALARM_G1,
-    ALARM_P2,
-    ALARM_G2,
-    ALARM_P3,
-};
-
-VibPattern s_vibPattern = VibPattern::NONE;
+uint8_t s_vibPulsesRemaining = 0;
+bool s_vibOn = false;
+uint8_t s_vibLevel = 0;
+int64_t s_vibOnUs = 0;
+int64_t s_vibGapUs = 0;
 int64_t s_vibStepEndUs = 0;
 
-void startVibSingle(uint8_t level, int64_t durationUs) {
-    s_vibPattern = VibPattern::SINGLE_PULSE;
-    s_vibStepEndUs = esp_timer_get_time() + durationUs;
+void startVibPattern(uint8_t pulses, uint8_t level, int64_t onUs, int64_t gapUs) {
+    if (!s_vibrationEnabled || pulses == 0U || level == 0U || onUs <= 0LL) {
+        s_vibPulsesRemaining = 0U;
+        s_vibOn = false;
+        M5ioe1::setVibration(0);
+        return;
+    }
+    s_vibPulsesRemaining = pulses;
+    s_vibOn = true;
+    s_vibLevel = level;
+    s_vibOnUs = onUs;
+    s_vibGapUs = gapUs;
+    s_vibStepEndUs = esp_timer_get_time() + onUs;
     M5ioe1::setVibration(level);
 }
 
+void startVibSingle(uint8_t level, int64_t durationUs) {
+    startVibPattern(1U, level, durationUs, 0LL);
+}
+
 void startVibWarning(uint8_t pulses) {
-    if (pulses <= 1) {
-        startVibSingle(175, 90000LL);
+    if (pulses <= 1U) {
+        startVibPattern(1U, 190U, 90000LL, 0LL);
         return;
     }
-    s_vibPattern = VibPattern::WARN2_P1;
-    s_vibStepEndUs = esp_timer_get_time() + 70000LL;
-    M5ioe1::setVibration(190);
+    if (pulses >= 3U) {
+        // 5 min left: 3 short distinct pulses
+        startVibPattern(3U, 215U, 90000LL, 85000LL);
+        return;
+    }
+    // 10 min left: 2 short distinct pulses
+    startVibPattern(2U, 200U, 90000LL, 90000LL);
 }
 
 void startVibAlarm() {
-    s_vibPattern = VibPattern::ALARM_P1;
-    s_vibStepEndUs = esp_timer_get_time() + 120000LL;
-    M5ioe1::setVibration(230);
+    // 00:00 expired: 1 sustained long pulse
+    startVibPattern(1U, 245U, 650000LL, 0LL);
 }
 #endif
 
@@ -272,52 +281,26 @@ bool begin() {
 
 void update() {
 #if KAIROS_HAS_VIBRATION
-    if (s_vibPattern == VibPattern::NONE) {
+    if (s_vibPulsesRemaining == 0U) {
         return;
     }
     const int64_t nowUs = esp_timer_get_time();
     if (nowUs < s_vibStepEndUs) {
         return;
     }
-    switch (s_vibPattern) {
-        case VibPattern::SINGLE_PULSE:
-        case VibPattern::WARN2_P2:
-        case VibPattern::ALARM_P3:
-            s_vibPattern = VibPattern::NONE;
-            M5ioe1::setVibration(0);
-            break;
-        case VibPattern::WARN2_P1:
-            s_vibPattern = VibPattern::WARN2_GAP;
-            s_vibStepEndUs = nowUs + 70000LL;
-            M5ioe1::setVibration(0);
-            break;
-        case VibPattern::WARN2_GAP:
-            s_vibPattern = VibPattern::WARN2_P2;
-            s_vibStepEndUs = nowUs + 70000LL;
-            M5ioe1::setVibration(190);
-            break;
-        case VibPattern::ALARM_P1:
-            s_vibPattern = VibPattern::ALARM_G1;
-            s_vibStepEndUs = nowUs + 80000LL;
-            M5ioe1::setVibration(0);
-            break;
-        case VibPattern::ALARM_G1:
-            s_vibPattern = VibPattern::ALARM_P2;
-            s_vibStepEndUs = nowUs + 120000LL;
-            M5ioe1::setVibration(230);
-            break;
-        case VibPattern::ALARM_P2:
-            s_vibPattern = VibPattern::ALARM_G2;
-            s_vibStepEndUs = nowUs + 80000LL;
-            M5ioe1::setVibration(0);
-            break;
-        case VibPattern::ALARM_G2:
-            s_vibPattern = VibPattern::ALARM_P3;
-            s_vibStepEndUs = nowUs + 180000LL;
-            M5ioe1::setVibration(230);
-            break;
-        case VibPattern::NONE:
-            break;
+    if (s_vibOn) {
+        s_vibOn = false;
+        M5ioe1::setVibration(0);
+        if (s_vibPulsesRemaining > 0U) {
+            --s_vibPulsesRemaining;
+        }
+        if (s_vibPulsesRemaining > 0U) {
+            s_vibStepEndUs = nowUs + s_vibGapUs;
+        }
+    } else {
+        s_vibOn = true;
+        s_vibStepEndUs = nowUs + s_vibOnUs;
+        M5ioe1::setVibration(s_vibLevel);
     }
 #endif
 }
@@ -414,6 +397,19 @@ bool toggleMute() {
     return s_muted;
 }
 
+void setVibrationEnabled(bool enabled) {
+    s_vibrationEnabled = enabled;
+    if (!enabled) {
+        s_vibPulsesRemaining = 0U;
+        s_vibOn = false;
+        M5ioe1::setVibration(0);
+    }
+}
+
+bool isVibrationEnabled() {
+    return s_vibrationEnabled;
+}
+
 } // namespace HapticAudio
 
 #else
@@ -457,6 +453,14 @@ bool isMuted() {
 bool toggleMute() {
     s_muted = !s_muted;
     return s_muted;
+}
+
+void setVibrationEnabled(bool enabled) {
+    (void)enabled;
+}
+
+bool isVibrationEnabled() {
+    return false;
 }
 
 } // namespace HapticAudio

@@ -2,7 +2,6 @@
 #include "esp_timer.h"
 
 #include "audio/haptic_click.h"
-#include "audio/mic_voice_cue.h"
 #include "ble/hid_keyboard.h"
 #include "board_pins.h"
 #include "drivers/board_hal.h"
@@ -11,17 +10,17 @@
 #include "drivers/m5pm1.h"
 #include "drivers/rtc_rx8130.h"
 #include "drivers/touch_stopwatch.h"
+#include "net/web_config.h"
 #include "power/power_manager.h"
 
 namespace {
 uint32_t g_fakeMillis = 100;
 bool g_muted = false;
-#ifdef KAIROS_BOARD_M5STACK_C152
+bool g_vibEnabled = true;
 bool g_fastCharge = false;
 bool g_imuEnabled = true;
 bool g_touchLocked = false;
-bool g_micEnabled = false;
-#endif
+bool g_wifiActive = false;
 } // namespace
 
 extern "C" uint32_t millis(void) {
@@ -50,6 +49,8 @@ bool toggleMute() {
     g_muted = !g_muted;
     return g_muted;
 }
+void setVibrationEnabled(bool enabled) { g_vibEnabled = enabled; }
+bool isVibrationEnabled() { return g_vibEnabled; }
 } // namespace HapticAudio
 
 namespace BleHidKeyboard {
@@ -61,7 +62,6 @@ bool isConnected() { return true; }
 void setBatteryLevel(uint8_t) {}
 } // namespace BleHidKeyboard
 
-#ifdef KAIROS_BOARD_M5STACK_C152
 namespace DisplayCo5300 {
 bool begin() { return true; }
 lv_disp_t *registerLvglDisplay() { return nullptr; }
@@ -111,6 +111,7 @@ bool setFastCharge(bool fast425mA) {
 }
 bool isFastChargeEnabled() { return g_fastCharge; }
 bool enableMotionWake() { return true; }
+bool consumeSingleClick() { return false; }
 bool powerOff() { return true; }
 } // namespace M5pm1
 
@@ -142,22 +143,32 @@ bool getTime(uint8_t &hour, uint8_t &minute, uint8_t &second) {
 bool setTime(uint8_t, uint8_t, uint8_t) { return true; }
 } // namespace RtcRx8130
 
-namespace MicVoiceCue {
-bool setEnabled(bool enabled) {
-    g_micEnabled = enabled;
+namespace WebConfig {
+bool start() {
+    g_wifiActive = true;
     return true;
 }
-bool isEnabled() { return g_micEnabled; }
-uint8_t getLevelPercent() { return 25; }
+void stop() { g_wifiActive = false; }
+bool toggle() {
+    g_wifiActive = !g_wifiActive;
+    return g_wifiActive;
+}
+bool isActive() { return g_wifiActive; }
 void update() {}
-} // namespace MicVoiceCue
-#endif // KAIROS_BOARD_M5STACK_C152
+const char *ssid() { return "Kairos-Setup"; }
+const char *password() { return "kairos1234"; }
+const char *ipAddress() { return "192.168.4.1"; }
+} // namespace WebConfig
 
 namespace PowerManager {
 void begin() {}
+void applyConfig(uint16_t, uint8_t, uint16_t) {}
+void setSleepInhibited(bool) {}
 void update(bool) {}
 void notifyTouchActivity() {}
 void notifyGlanceActivity() {}
+bool toggleGlance() { return false; }
+void setGlance(bool) {}
 bool isDimmed() { return false; }
 uint8_t getBatteryPercent() { return 85; }
 uint16_t getBatteryMillivolts() { return 4120; }
