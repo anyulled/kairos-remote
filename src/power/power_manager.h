@@ -13,6 +13,7 @@ void begin();
 void update(bool bleConnected);
 void notifyTouchActivity();
 void notifyGlanceActivity();
+bool toggleGlance();
 bool isDimmed();
 uint8_t getBatteryPercent();
 uint16_t getBatteryMillivolts();

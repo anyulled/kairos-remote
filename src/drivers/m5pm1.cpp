@@ -22,9 +22,14 @@ constexpr uint8_t REG_GPIO_FUNC0 = 0x16;
 constexpr uint8_t REG_VBAT_L = 0x22;
 constexpr uint8_t REG_VIN_L = 0x24;
 constexpr uint8_t REG_IRQ_STATUS1 = 0x40;
+constexpr uint8_t REG_IRQ_STATUS3 = 0x42;
+constexpr uint8_t REG_IRQ_MASK3 = 0x45;
+constexpr uint8_t REG_BTN_CFG_1 = 0x49;
 
 constexpr uint8_t PWR_CFG_ENABLE_MASK = 0x17; // CHG_EN | DCDC_EN | LDO_EN | LED_EN
 constexpr uint8_t PWR_CFG_BOOST_EN = (1U << 3);
+constexpr uint8_t BTN_CFG1_SINGLE_RST_DIS = (1U << 0);
+constexpr uint8_t IRQ_BTN_SINGLE_CLICK = (1U << 0);
 constexpr uint8_t SYS_CMD_SHUTDOWN = 0xA1;
 constexpr uint16_t USB_VBUS_THRESHOLD_MV = 4000;
 
@@ -109,6 +114,11 @@ bool begin() {
     updateBits(REG_GPIO_MODE, 0x00, 0x08U);
     s_fastCharge = false;
 
+    // Disable red button single-click hardware reset so software can bind it to Glance toggle.
+    updateBits(REG_BTN_CFG_1, BTN_CFG1_SINGLE_RST_DIS, 0x00U);
+    updateBits(REG_IRQ_MASK3, 0x00U, IRQ_BTN_SINGLE_CLICK);
+    writeReg(REG_IRQ_STATUS3, 0x00U);
+
     s_ready = true;
     Serial.printf("[PMIC] M5PM1 ready (id=0x%02X model=0x%02X)\n", devId[0], devId[1]);
     return true;
@@ -169,6 +179,22 @@ bool enableMotionWake() {
                     writeReg(REG_WAKE_SRC, 0x00) &&
                     writeReg(REG_IRQ_STATUS1, 0x00);
     return ok;
+}
+
+bool consumeSingleClick() {
+    if (!s_ready) {
+        return false;
+    }
+    uint8_t status = 0;
+    if (!readRegs(REG_IRQ_STATUS3, &status, 1)) {
+        return false;
+    }
+    if ((status & IRQ_BTN_SINGLE_CLICK) == 0U) {
+        return false;
+    }
+    // M5PM1 IRQ status registers use write-0-to-clear; clear only bit 0.
+    writeReg(REG_IRQ_STATUS3, static_cast<uint8_t>(~IRQ_BTN_SINGLE_CLICK));
+    return true;
 }
 
 bool powerOff() {

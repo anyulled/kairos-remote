@@ -532,6 +532,98 @@ void test_i18n_and_glance_datetime_formatting(void) {
     TEST_ASSERT_EQUAL_STRING("ENDAVANT", Kairos::stringsFor(Language::CA).navCenter);
 }
 
+void test_glance_wake_hold_does_not_repeat_timer(void) {
+    using Kairos::resolveStopwatchCommand;
+
+    DualButtonEngine btns;
+    int64_t now = 0;
+    btns.reset(false, false, now);
+
+    constexpr uint8_t kTimerTile = 2;
+    bool glance = true;
+
+    // 1. Press and hold BtnB on Timer tile while Glance is active
+    now = 100000LL;
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::NONE),
+                            static_cast<uint8_t>(btns.update(false, true, now)));
+    now += DualButtonEngine::DEBOUNCE_US + 5000LL;
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::NONE),
+                            static_cast<uint8_t>(btns.update(false, true, now)));
+
+    // 2. Holding past LONG_PRESS_US wakes full UI and suppresses repeat for that hold
+    now += DualButtonEngine::LONG_PRESS_US;
+    const ButtonAction wakeAction = btns.update(false, true, now);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::LONG_B),
+                            static_cast<uint8_t>(wakeAction));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::WAKE_FULL_UI),
+                            static_cast<uint8_t>(resolveStopwatchCommand(wakeAction, kTimerTile, glance)));
+    btns.suppressRepeat();
+    glance = false;
+
+    // 3. Continuing to hold BtnB past two REPEAT_US intervals emits no repeat/timer adjustment
+    for (int step = 0; step < 2; ++step) {
+        now += DualButtonEngine::REPEAT_US + 50000LL;
+        const ButtonAction heldAction = btns.update(false, true, now);
+        TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::NONE),
+                                static_cast<uint8_t>(heldAction));
+        TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::NONE),
+                                static_cast<uint8_t>(resolveStopwatchCommand(heldAction, kTimerTile, glance)));
+    }
+
+    // 4. Releasing BtnB emits NONE (no spurious SHORT_B)
+    now += 50000LL;
+    btns.update(false, false, now);
+    now += DualButtonEngine::DEBOUNCE_US + 5000LL;
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::NONE),
+                            static_cast<uint8_t>(btns.update(false, false, now)));
+
+    // 5. A fresh hold outside Glance still triggers TIMER_ADD_10M on LONG_B and REPEAT_B
+    now += 100000LL;
+    btns.update(false, true, now);
+    now += DualButtonEngine::DEBOUNCE_US + 5000LL;
+    btns.update(false, true, now);
+    now += DualButtonEngine::LONG_PRESS_US;
+    const ButtonAction addAction = btns.update(false, true, now);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::LONG_B),
+                            static_cast<uint8_t>(addAction));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_ADD_10M),
+                            static_cast<uint8_t>(resolveStopwatchCommand(addAction, kTimerTile, glance)));
+
+    now += DualButtonEngine::REPEAT_US + 50000LL;
+    const ButtonAction repeatAction = btns.update(false, true, now);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::REPEAT_B),
+                            static_cast<uint8_t>(repeatAction));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_ADD_10M),
+                            static_cast<uint8_t>(resolveStopwatchCommand(repeatAction, kTimerTile, glance)));
+}
+
+void test_power_policy_toggle_glance(void) {
+    PowerPolicy policy;
+    int64_t now = 0;
+    policy.reset(now, 4000.0f);
+    TEST_ASSERT_FALSE(policy.isDimmed());
+
+    // Manual toggle enters Glance immediately and resets activity timestamp
+    const int64_t t1 = 2000000LL;
+    TEST_ASSERT_TRUE(policy.toggleDimmed(t1));
+    TEST_ASSERT_TRUE(policy.isDimmed());
+    const PowerStepResult idleStep = policy.evaluate(t1 + PowerPolicy::SLEEP_TIMEOUT_US - 1000LL, false);
+    TEST_ASSERT_FALSE(idleStep.enterDeepSleep);
+
+    // Manual toggle exits Glance and delays auto-dimming for another full DIM_TIMEOUT_US
+    const int64_t t2 = t1 + 5000000LL;
+    TEST_ASSERT_FALSE(policy.toggleDimmed(t2));
+    TEST_ASSERT_FALSE(policy.isDimmed());
+
+    const PowerStepResult beforeDim = policy.evaluate(t2 + PowerPolicy::DIM_TIMEOUT_US - 1000LL, false);
+    TEST_ASSERT_FALSE(beforeDim.brightnessChanged);
+    TEST_ASSERT_FALSE(policy.isDimmed());
+
+    const PowerStepResult atDim = policy.evaluate(t2 + PowerPolicy::DIM_TIMEOUT_US, false);
+    TEST_ASSERT_TRUE(atDim.brightnessChanged);
+    TEST_ASSERT_TRUE(policy.isDimmed());
+}
+
 int main(int argc, char **argv) {
     (void)argc;
     (void)argv;
@@ -555,5 +647,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_voice_cue_detector_threshold_and_level);
     RUN_TEST(test_stopwatch_per_screen_button_mapping);
     RUN_TEST(test_i18n_and_glance_datetime_formatting);
+    RUN_TEST(test_glance_wake_hold_does_not_repeat_timer);
+    RUN_TEST(test_power_policy_toggle_glance);
     return UNITY_END();
 }

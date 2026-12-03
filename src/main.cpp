@@ -37,6 +37,9 @@
 namespace {
 
 bool s_lastBleConnected = false;
+#if KAIROS_HAS_AMOLED_GLANCE
+bool s_lastGlanceActive = false;
+#endif
 constexpr int64_t UI_AUX_REFRESH_US = 250000LL;
 int64_t s_lastAuxRefreshUs = 0;
 
@@ -142,7 +145,14 @@ void loop() {
     PowerManager::update(bleNow);
 
     const int64_t nowUs = esp_timer_get_time();
+#if KAIROS_HAS_AMOLED_GLANCE
+    const bool glanceNow = UiManager::isGlanceActive();
+    const bool glanceEntered = glanceNow && !s_lastGlanceActive;
+    s_lastGlanceActive = glanceNow;
+    if (glanceEntered || (nowUs - s_lastAuxRefreshUs) >= UI_AUX_REFRESH_US) {
+#else
     if ((nowUs - s_lastAuxRefreshUs) >= UI_AUX_REFRESH_US) {
+#endif
         s_lastAuxRefreshUs = nowUs;
 #if KAIROS_HAS_AMOLED_GLANCE
         if (UiManager::isGlanceActive()) {

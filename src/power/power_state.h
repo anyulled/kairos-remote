@@ -52,6 +52,12 @@ public:
         m_lastActivityUs = nowUs;
     }
 
+    bool toggleDimmed(int64_t nowUs) {
+        m_lastActivityUs = nowUs;
+        m_dimmed = !m_dimmed;
+        return m_dimmed;
+    }
+
     void recordBatterySample(float rawMv) {
         const float clamped = (rawMv < 0.0f) ? 0.0f : rawMv;
         m_filteredMv = (0.80f * m_filteredMv) + (0.20f * clamped);

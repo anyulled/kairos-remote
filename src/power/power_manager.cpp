@@ -97,6 +97,22 @@ void notifyGlanceActivity() {
     s_policy.keepAliveWithoutWake(esp_timer_get_time());
 }
 
+bool toggleGlance() {
+    const bool dimmed = s_policy.toggleDimmed(esp_timer_get_time());
+#if KAIROS_HAS_AMOLED_GLANCE
+    if (dimmed) {
+        DisplayHal::setBrightness(GLANCE_BRIGHTNESS_PCT);
+        UiManager::setGlanceMode(true);
+    } else {
+        UiManager::setGlanceMode(false);
+        DisplayHal::setBrightness(FULL_BRIGHTNESS_PCT);
+    }
+#else
+    DisplayHal::setBrightness(dimmed ? DIM_BRIGHTNESS_PCT : FULL_BRIGHTNESS_PCT);
+#endif
+    return dimmed;
+}
+
 bool isDimmed() {
     return s_policy.isDimmed();
 }
