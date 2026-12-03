@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "board_pins.h"
+#include "config/config_store.h"
 #include "ui/i18n.h"
 #include "ui/screen_about.h"
 #include "ui/screen_device.h"
@@ -76,6 +77,7 @@ int main(int argc, char **argv) {
     dispDrv.draw_buf = &drawBuf;
     lv_disp_drv_register(&dispDrv);
 
+    ConfigStore::begin();
     I18n::begin();
     UiManager::begin();
     ScreenNav::create(UiManager::getTile(0));
