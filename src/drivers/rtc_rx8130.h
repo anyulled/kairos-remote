@@ -8,10 +8,22 @@
  */
 namespace RtcRx8130 {
 
+struct RtcDateTime {
+    uint16_t year;
+    uint8_t month;
+    uint8_t day;
+    uint8_t weekday; // 0 = Sun .. 6 = Sat
+    uint8_t hour;
+    uint8_t minute;
+    uint8_t second;
+};
+
 bool begin();
 bool isAvailable();
 bool getTime(uint8_t &hour, uint8_t &minute, uint8_t &second);
 bool setTime(uint8_t hour, uint8_t minute, uint8_t second);
+bool getDateTime(RtcDateTime &dt);
+bool setDateTime(const RtcDateTime &dt);
 
 } // namespace RtcRx8130
 

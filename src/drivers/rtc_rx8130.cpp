@@ -4,8 +4,10 @@
 
 #include <Arduino.h>
 #include <Wire.h>
+#include <string.h>
 
 #include "board_pins.h"
+#include "ui/i18n.h"
 
 namespace {
 
@@ -62,6 +64,47 @@ uint8_t decToBcd(uint8_t val) {
     return static_cast<uint8_t>(((val / 10U) << 4) | (val % 10U));
 }
 
+uint8_t parseTwoDigits(const char *p) {
+    const uint8_t tens = (p[0] >= '0' && p[0] <= '9') ? static_cast<uint8_t>(p[0] - '0') : 0U;
+    const uint8_t ones = (p[1] >= '0' && p[1] <= '9') ? static_cast<uint8_t>(p[1] - '0') : 0U;
+    return static_cast<uint8_t>(tens * 10U + ones);
+}
+
+RtcRx8130::RtcDateTime parseCompileDateTime() {
+    RtcRx8130::RtcDateTime dt = {2026, 1, 1, 4, 0, 0, 0};
+    const char *d = __DATE__; // "Mmm dd yyyy"
+    const char *t = __TIME__; // "hh:mm:ss"
+
+    static constexpr const char *kMonths[12] = {
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    };
+    for (uint8_t m = 0; m < 12U; ++m) {
+        if (strncmp(d, kMonths[m], 3) == 0) {
+            dt.month = static_cast<uint8_t>(m + 1U);
+            break;
+        }
+    }
+    dt.day = parseTwoDigits(d + 4);
+    const uint16_t century = parseTwoDigits(d + 7);
+    const uint16_t yr = parseTwoDigits(d + 9);
+    dt.year = static_cast<uint16_t>(century * 100U + yr);
+    dt.hour = parseTwoDigits(t);
+    dt.minute = parseTwoDigits(t + 3);
+    dt.second = parseTwoDigits(t + 6);
+    dt.weekday = Kairos::weekdayFromDate(dt.year, dt.month, dt.day);
+    return dt;
+}
+
+uint64_t packDateTime(const RtcRx8130::RtcDateTime &dt) {
+    return (static_cast<uint64_t>(dt.year) * 10000000000ULL) +
+           (static_cast<uint64_t>(dt.month) * 100000000ULL) +
+           (static_cast<uint64_t>(dt.day) * 1000000ULL) +
+           (static_cast<uint64_t>(dt.hour) * 10000ULL) +
+           (static_cast<uint64_t>(dt.minute) * 100ULL) +
+           static_cast<uint64_t>(dt.second);
+}
+
 } // namespace
 
 namespace RtcRx8130 {
@@ -82,13 +125,18 @@ bool begin() {
     }
 
     s_ready = true;
-    uint8_t h = 0;
-    uint8_t m = 0;
-    uint8_t s = 0;
-    if (getTime(h, m, s)) {
-        Serial.printf("[RTC] RX8130CE ready (%02u:%02u:%02u)\n", h, m, s);
+    const RtcDateTime buildDt = parseCompileDateTime();
+    RtcDateTime cur = {};
+    if (!getDateTime(cur) || packDateTime(cur) < packDateTime(buildDt)) {
+        if (setDateTime(buildDt)) {
+            Serial.printf("[RTC] RX8130CE seeded (%04u-%02u-%02u %02u:%02u:%02u)\n",
+                          buildDt.year, buildDt.month, buildDt.day,
+                          buildDt.hour, buildDt.minute, buildDt.second);
+        }
     } else {
-        Serial.println("[RTC] RX8130CE ready (time unset)");
+        Serial.printf("[RTC] RX8130CE ready (%04u-%02u-%02u %02u:%02u:%02u)\n",
+                      cur.year, cur.month, cur.day,
+                      cur.hour, cur.minute, cur.second);
     }
     return true;
 }
@@ -97,42 +145,84 @@ bool isAvailable() {
     return s_ready;
 }
 
-bool getTime(uint8_t &hour, uint8_t &minute, uint8_t &second) {
+bool getDateTime(RtcDateTime &dt) {
     if (!s_ready) {
         return false;
     }
-    uint8_t raw[3] = {};
+    uint8_t raw[7] = {};
     if (!readRegs(REG_SEC, raw, sizeof(raw))) {
         return false;
     }
     const uint8_t secBcd = raw[0] & 0x7FU;
     const uint8_t minBcd = raw[1] & 0x7FU;
     const uint8_t hrBcd = raw[2] & 0x3FU;
-    if (!isValidBcd(secBcd) || !isValidBcd(minBcd) || !isValidBcd(hrBcd)) {
+    const uint8_t dayBcd = raw[4] & 0x3FU;
+    const uint8_t monBcd = raw[5] & 0x1FU;
+    const uint8_t yrBcd = raw[6];
+    if (!isValidBcd(secBcd) || !isValidBcd(minBcd) || !isValidBcd(hrBcd) ||
+        !isValidBcd(dayBcd) || !isValidBcd(monBcd) || !isValidBcd(yrBcd)) {
         return false;
     }
+
     const uint8_t s = bcdToDec(secBcd);
     const uint8_t m = bcdToDec(minBcd);
     const uint8_t h = bcdToDec(hrBcd);
-    if (s >= 60U || m >= 60U || h >= 24U) {
+    const uint8_t d = bcdToDec(dayBcd);
+    const uint8_t mon = bcdToDec(monBcd);
+    const uint16_t yr = static_cast<uint16_t>(2000U + bcdToDec(yrBcd));
+    if (s >= 60U || m >= 60U || h >= 24U || d < 1U || d > 31U || mon < 1U || mon > 12U) {
         return false;
     }
-    second = s;
-    minute = m;
-    hour = h;
+
+    dt.year = yr;
+    dt.month = mon;
+    dt.day = d;
+    dt.weekday = Kairos::weekdayFromDate(yr, mon, d);
+    dt.hour = h;
+    dt.minute = m;
+    dt.second = s;
+    return true;
+}
+
+bool setDateTime(const RtcDateTime &dt) {
+    if (!s_ready || dt.year < 2000U || dt.year > 2099U ||
+        dt.month < 1U || dt.month > 12U || dt.day < 1U || dt.day > 31U ||
+        dt.hour >= 24U || dt.minute >= 60U || dt.second >= 60U) {
+        return false;
+    }
+    const uint8_t wd = Kairos::weekdayFromDate(dt.year, dt.month, dt.day);
+    const uint8_t buf[7] = {
+        decToBcd(dt.second),
+        decToBcd(dt.minute),
+        decToBcd(dt.hour),
+        static_cast<uint8_t>(1U << wd),
+        decToBcd(dt.day),
+        decToBcd(dt.month),
+        decToBcd(static_cast<uint8_t>(dt.year - 2000U)),
+    };
+    return writeRegs(REG_SEC, buf, sizeof(buf));
+}
+
+bool getTime(uint8_t &hour, uint8_t &minute, uint8_t &second) {
+    RtcDateTime dt = {};
+    if (!getDateTime(dt)) {
+        return false;
+    }
+    hour = dt.hour;
+    minute = dt.minute;
+    second = dt.second;
     return true;
 }
 
 bool setTime(uint8_t hour, uint8_t minute, uint8_t second) {
-    if (!s_ready || hour >= 24U || minute >= 60U || second >= 60U) {
-        return false;
+    RtcDateTime dt = {};
+    if (!getDateTime(dt)) {
+        dt = parseCompileDateTime();
     }
-    const uint8_t buf[3] = {
-        decToBcd(second),
-        decToBcd(minute),
-        decToBcd(hour),
-    };
-    return writeRegs(REG_SEC, buf, sizeof(buf));
+    dt.hour = hour;
+    dt.minute = minute;
+    dt.second = second;
+    return setDateTime(dt);
 }
 
 } // namespace RtcRx8130

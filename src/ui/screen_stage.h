@@ -4,13 +4,12 @@
 #include <lvgl.h>
 
 /**
- * Screen 2: Stage control shortcuts for reveal.js.
- * Four symmetric quadrants (ESC Overview, 'b' Blackout, HOME First slide, 'f' Fullscreen)
- * surrounding a central ENTER confirmation button.
+ * Screen 2: Stage Control Quadrant View (Overview, Black, Home, Fullscreen, OK).
  */
 namespace ScreenStage {
 
 void create(lv_obj_t *parent);
+void refreshLanguage();
 
 } // namespace ScreenStage
 

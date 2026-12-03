@@ -128,9 +128,14 @@ void enterLowPower() {}
 namespace RtcRx8130 {
 bool begin() { return true; }
 bool isAvailable() { return true; }
+bool getDateTime(RtcDateTime &dt) {
+    dt = {2026, 12, 3, 4, 17, 22, 0};
+    return true;
+}
+bool setDateTime(const RtcDateTime &) { return true; }
 bool getTime(uint8_t &hour, uint8_t &minute, uint8_t &second) {
-    hour = 14;
-    minute = 25;
+    hour = 17;
+    minute = 22;
     second = 0;
     return true;
 }
@@ -146,11 +151,13 @@ bool isEnabled() { return g_micEnabled; }
 uint8_t getLevelPercent() { return 25; }
 void update() {}
 } // namespace MicVoiceCue
+#endif // KAIROS_BOARD_M5STACK_C152
 
 namespace PowerManager {
 void begin() {}
 void update(bool) {}
 void notifyTouchActivity() {}
+void notifyGlanceActivity() {}
 bool isDimmed() { return false; }
 uint8_t getBatteryPercent() { return 85; }
 uint16_t getBatteryMillivolts() { return 4120; }
@@ -158,4 +165,3 @@ uint16_t getBatteryMillivolts() { return 4120; }
     for (;;) {}
 }
 } // namespace PowerManager
-#endif // KAIROS_BOARD_M5STACK_C152

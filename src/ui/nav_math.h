@@ -110,14 +110,14 @@ inline uint8_t voltageMvToPercent(uint16_t mv) {
 }
 
 /**
- * Formats seconds as MM:SS (clamped at 99:59).
+ * Formats seconds as MM:SS (clamped at 120:00).
  */
 inline void formatTimerMMSS(uint32_t totalSeconds, char *buf, size_t bufSize) {
-    if (!buf || bufSize < 6) {
+    if (!buf || bufSize < 7) {
         return;
     }
-    if (totalSeconds > 5999U) {
-        totalSeconds = 5999U;
+    if (totalSeconds > 7200U) {
+        totalSeconds = 7200U;
     }
     const uint32_t mins = totalSeconds / 60U;
     const uint32_t secs = totalSeconds % 60U;

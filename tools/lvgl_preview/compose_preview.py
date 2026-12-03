@@ -36,11 +36,13 @@ def compile_renderer(build_dir: Path, lvgl_objs: list[Path], board_macro: str) -
     cpp_files = [
         ROOT / "tools" / "lvgl_preview" / "render_screens.cpp",
         ROOT / "tools" / "lvgl_preview" / "stubs.cpp",
+        ROOT / "src" / "ui" / "i18n.cpp",
         ROOT / "src" / "ui" / "ui_manager.cpp",
         ROOT / "src" / "ui" / "screen_nav.cpp",
         ROOT / "src" / "ui" / "screen_stage.cpp",
         ROOT / "src" / "ui" / "screen_timer.cpp",
         ROOT / "src" / "ui" / "screen_device.cpp",
+        ROOT / "src" / "ui" / "screen_about.cpp",
     ]
     inc_flags = [
         f"-D{board_macro}",
@@ -119,41 +121,49 @@ def main() -> None:
         tmp_path = Path(tmp)
         lvgl_objs = compile_lvgl_c(tmp_path / "lvgl")
 
-        # 1. Waveshare 1.46" (412x412, 3 screens)
+        # 1. Waveshare 1.46" (412x412, 5 screens)
         dir_146 = tmp_path / "b146"
         exe_146 = compile_renderer(dir_146, lvgl_objs, "KAIROS_BOARD_WAVESHARE_146")
         subprocess.check_call([str(exe_146), str(dir_146)])
         c1 = make_circular_badge(dir_146 / "screen1_nav.ppm", OUT_DIR / "screen1_nav.png")
         c2 = make_circular_badge(dir_146 / "screen2_stage.ppm", OUT_DIR / "screen2_stage.png")
         c3 = make_circular_badge(dir_146 / "screen3_timer.ppm", OUT_DIR / "screen3_timer.png")
+        c4 = make_circular_badge(dir_146 / "screen4_device.ppm")
+        c5 = make_circular_badge(dir_146 / "screen_about.ppm", OUT_DIR / "screen_about.png")
         compose_strip(
             [
-                (c1, "Pantalla 1: Navegación", "4 arcos + SPACE (avance)"),
-                (c2, "Pantalla 2: Escenario", "ESC · B · HOME · F + ENTER"),
-                (c3, "Pantalla 3: Cronómetro", "MM:SS · PLAY/STOP · +1/+2/+5m"),
+                (c1, "1. Radial Nav", "4 arcs + NEXT"),
+                (c2, "2. Stage Control", "Overview · Black · Home · Full"),
+                (c3, "3. Stage Timer", "MM:SS · PLAY/STOP · +1/+2/+5m"),
+                (c4, "4. Menu", "EN / ES / CA Language Switch"),
+                (c5, "5. About Me", "LinkedIn QR · @anyulled"),
             ],
             OUT_DIR / "screens_preview.png",
             "Waveshare ESP32-S3-Touch-LCD-1.46 (412×412 IPS)",
         )
 
-        # 2. Waveshare 1.28" (240x240, 3 screens)
+        # 2. Waveshare 1.28" (240x240, 5 screens)
         dir_128 = tmp_path / "b128"
         exe_128 = compile_renderer(dir_128, lvgl_objs, "KAIROS_BOARD_WAVESHARE_128")
         subprocess.check_call([str(exe_128), str(dir_128)])
         s1_128 = make_circular_badge(dir_128 / "screen1_nav.ppm")
         s2_128 = make_circular_badge(dir_128 / "screen2_stage.ppm")
         s3_128 = make_circular_badge(dir_128 / "screen3_timer.ppm")
+        s4_128 = make_circular_badge(dir_128 / "screen4_device.ppm")
+        s5_128 = make_circular_badge(dir_128 / "screen_about.ppm")
         compose_strip(
             [
-                (s1_128, "1. Radial Nav", "4 arcs + SPACE"),
-                (s2_128, "2. Stage Control", "ESC · B · HOME · F"),
+                (s1_128, "1. Radial Nav", "4 arcs + NEXT"),
+                (s2_128, "2. Stage Control", "Overview · Black · Home · Full"),
                 (s3_128, "3. Stage Timer", "MM:SS · +1/+2/+5m"),
+                (s4_128, "4. Menu", "EN / ES / CA Language"),
+                (s5_128, "5. About Me", "LinkedIn QR · @anyulled"),
             ],
             OUT_DIR / "screens_preview_128.png",
             "Waveshare ESP32-S3-Touch-LCD-1.28 (240×240 IPS)",
         )
 
-        # 3. M5Stack StopWatch C152 (468x468, 4 screens)
+        # 3. M5Stack StopWatch C152 (468x468, 5 screens)
         dir_c152 = tmp_path / "c152"
         exe_c152 = compile_renderer(dir_c152, lvgl_objs, "KAIROS_BOARD_M5STACK_C152")
         subprocess.check_call([str(exe_c152), str(dir_c152)])
@@ -161,12 +171,14 @@ def main() -> None:
         m2 = make_circular_badge(dir_c152 / "screen2_stage.ppm")
         m3 = make_circular_badge(dir_c152 / "screen3_timer.ppm")
         m4 = make_circular_badge(dir_c152 / "screen4_device.ppm", OUT_DIR / "screen4_device_c152.png")
+        m5 = make_circular_badge(dir_c152 / "screen_about.ppm")
         compose_strip(
             [
-                (m1, "1. Radial Nav", "4 arcs + SPACE + BtnA/BtnB"),
-                (m2, "2. Stage Control", "ESC · B · HOME · F + ENTER"),
-                (m3, "3. Timer + RTC", "MM:SS · Clock & End Time"),
-                (m4, "4. Device & Power", "Charge · IMU · Lock · Mic · Off"),
+                (m1, "1. Radial Nav", "4 arcs + NEXT + BtnA/BtnB"),
+                (m2, "2. Stage Control", "Overview · Black · Home · Full"),
+                (m3, "3. Timer + RTC", "00:00..120:00 · -5m/+5m/+10m"),
+                (m4, "4. Menu & Power", "EN/ES/CA · Fast Chg · Off"),
+                (m5, "5. About Me", "LinkedIn QR · Anyul Rivas"),
             ],
             OUT_DIR / "screens_preview_c152.png",
             "M5Stack StopWatch C152 (468×468 AMOLED)",
