@@ -5,11 +5,7 @@
 
 namespace {
 
-#if KAIROS_HAS_DEVICE_SCREEN
-constexpr uint8_t TILE_COUNT = 4;
-#else
-constexpr uint8_t TILE_COUNT = 3;
-#endif
+constexpr uint8_t TILE_COUNT = 5;
 
 lv_obj_t *s_tileview = nullptr;
 lv_obj_t *s_tiles[TILE_COUNT] = {};
@@ -19,9 +15,6 @@ lv_obj_t *s_batLabel = nullptr;
 #if KAIROS_HAS_AUDIO
 lv_obj_t *s_muteBtn = nullptr;
 lv_obj_t *s_muteLabel = nullptr;
-#endif
-#if KAIROS_HAS_SIDE_BUTTONS
-lv_obj_t *s_lockLabel = nullptr;
 #endif
 lv_obj_t *s_bleLabel = nullptr;
 
@@ -119,14 +112,6 @@ void createStatusBar() {
     lv_obj_center(s_muteLabel);
 #endif
 
-#if KAIROS_HAS_SIDE_BUTTONS
-    s_lockLabel = lv_label_create(s_statusPill);
-    lv_obj_set_style_text_font(s_lockLabel, &lv_font_montserrat_12, 0);
-    lv_obj_set_style_text_color(s_lockLabel, lv_color_hex(0xF59E0B), 0);
-    lv_label_set_text(s_lockLabel, "LOCK");
-    lv_obj_add_flag(s_lockLabel, LV_OBJ_FLAG_HIDDEN);
-#endif
-
     s_bleLabel = lv_label_create(s_statusPill);
     lv_obj_set_style_text_font(s_bleLabel, statusFont, 0);
 }
@@ -146,7 +131,7 @@ void createGlanceOverlay() {
     lv_obj_clear_flag(s_glanceOverlay, LV_OBJ_FLAG_SCROLLABLE);
 
     s_glanceTimerLbl = lv_label_create(s_glanceOverlay);
-    lv_label_set_text(s_glanceTimerLbl, "15:00");
+    lv_label_set_text(s_glanceTimerLbl, "");
     lv_obj_set_style_text_font(s_glanceTimerLbl, &lv_font_montserrat_48, 0);
     lv_obj_set_style_text_letter_space(s_glanceTimerLbl, 4, 0);
     lv_obj_set_style_text_color(s_glanceTimerLbl, lv_color_hex(0xE2E8F0), 0);
@@ -206,12 +191,9 @@ void begin() {
 
     s_tiles[0] = lv_tileview_add_tile(s_tileview, 0, 0, LV_DIR_RIGHT);
     s_tiles[1] = lv_tileview_add_tile(s_tileview, 1, 0, LV_DIR_HOR);
-#if KAIROS_HAS_DEVICE_SCREEN
     s_tiles[2] = lv_tileview_add_tile(s_tileview, 2, 0, LV_DIR_HOR);
-    s_tiles[3] = lv_tileview_add_tile(s_tileview, 3, 0, LV_DIR_LEFT);
-#else
-    s_tiles[2] = lv_tileview_add_tile(s_tileview, 2, 0, LV_DIR_LEFT);
-#endif
+    s_tiles[3] = lv_tileview_add_tile(s_tileview, 3, 0, LV_DIR_HOR);
+    s_tiles[4] = lv_tileview_add_tile(s_tileview, 4, 0, LV_DIR_LEFT);
     for (uint8_t i = 0; i < TILE_COUNT; ++i) {
         styleTile(s_tiles[i]);
     }
@@ -283,21 +265,6 @@ void refreshMuteIcon() {
 #endif
 }
 
-void updateLockStatus(bool locked) {
-#if KAIROS_HAS_SIDE_BUTTONS
-    if (!s_lockLabel) {
-        return;
-    }
-    if (locked) {
-        lv_obj_clear_flag(s_lockLabel, LV_OBJ_FLAG_HIDDEN);
-    } else {
-        lv_obj_add_flag(s_lockLabel, LV_OBJ_FLAG_HIDDEN);
-    }
-#else
-    (void)locked;
-#endif
-}
-
 void setGlanceMode(bool active) {
 #if KAIROS_HAS_AMOLED_GLANCE
     if (!s_glanceOverlay || s_glanceActive == active) {
@@ -314,45 +281,59 @@ void setGlanceMode(bool active) {
 #endif
 }
 
-void updateGlance(const char *timerStr, const char *clockStr,
-                  bool warning, bool expired, bool bleConnected, bool locked) {
+bool isGlanceActive() {
+#if KAIROS_HAS_AMOLED_GLANCE
+    return s_glanceActive;
+#else
+    return false;
+#endif
+}
+
+void updateGlance(bool timerSet, const char *timerStr, const char *dateTimeStr,
+                  bool warning, bool expired, bool bleConnected) {
 #if KAIROS_HAS_AMOLED_GLANCE
     if (!s_glanceOverlay || !s_glanceActive) {
         return;
     }
-    if (s_glanceTimerLbl && timerStr) {
-        lv_label_set_text(s_glanceTimerLbl, timerStr);
-        lv_color_t color = lv_color_hex(0xE2E8F0);
-        if (expired) {
-            color = lv_color_hex(0xEF4444);
-        } else if (warning) {
-            color = lv_color_hex(0xF59E0B);
+    if (s_glanceTimerLbl) {
+        if (timerSet) {
+            lv_obj_set_style_text_font(s_glanceTimerLbl, &lv_font_montserrat_48, 0);
+            lv_obj_set_style_text_letter_space(s_glanceTimerLbl, 4, 0);
+            lv_obj_align(s_glanceTimerLbl, LV_ALIGN_CENTER, 0, -14);
+            lv_label_set_text(s_glanceTimerLbl, timerStr ? timerStr : "00:00");
+            lv_color_t color = lv_color_hex(0xE2E8F0);
+            if (expired) {
+                color = lv_color_hex(0xEF4444);
+            } else if (warning) {
+                color = lv_color_hex(0xF59E0B);
+            }
+            lv_obj_set_style_text_color(s_glanceTimerLbl, color, 0);
+        } else {
+            lv_obj_set_style_text_font(s_glanceTimerLbl, &lv_font_montserrat_36, 0);
+            lv_obj_set_style_text_letter_space(s_glanceTimerLbl, 0, 0);
+            lv_obj_align(s_glanceTimerLbl, LV_ALIGN_CENTER, 0, 0);
+            lv_label_set_text(s_glanceTimerLbl, (dateTimeStr && dateTimeStr[0] != '\0') ? dateTimeStr : "--:--");
+            lv_obj_set_style_text_color(s_glanceTimerLbl, lv_color_hex(0xE2E8F0), 0);
         }
-        lv_obj_set_style_text_color(s_glanceTimerLbl, color, 0);
     }
     if (s_glanceClockLbl) {
-        lv_label_set_text(s_glanceClockLbl, clockStr ? clockStr : "");
+        lv_label_set_text(s_glanceClockLbl, timerSet && dateTimeStr ? dateTimeStr : "");
     }
     if (s_glanceMetaLbl) {
         const char *bleTxt = bleConnected ? LV_SYMBOL_BLUETOOTH " ON" : LV_SYMBOL_BLUETOOTH " WAIT";
-        if (locked) {
-            lv_label_set_text_fmt(s_glanceMetaLbl, "%s | TOUCH LOCKED", bleTxt);
-        } else {
-            lv_label_set_text(s_glanceMetaLbl, bleTxt);
-        }
+        lv_label_set_text(s_glanceMetaLbl, bleTxt);
         lv_obj_set_style_text_color(
             s_glanceMetaLbl,
-            locked ? lv_color_hex(0xF59E0B)
-                   : (bleConnected ? lv_color_hex(0x38BDF8) : lv_color_hex(0x64748B)),
+            bleConnected ? lv_color_hex(0x38BDF8) : lv_color_hex(0x64748B),
             0);
     }
 #else
+    (void)timerSet;
     (void)timerStr;
-    (void)clockStr;
+    (void)dateTimeStr;
     (void)warning;
     (void)expired;
     (void)bleConnected;
-    (void)locked;
 #endif
 }
 

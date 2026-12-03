@@ -7,12 +7,13 @@
 #if KAIROS_HAS_RTC
 #include "drivers/rtc_rx8130.h"
 #endif
+#include "ui/i18n.h"
 #include "ui/nav_math.h"
 #include "ui/timer_engine.h"
 
 namespace {
 
-Kairos::CountdownEngine s_engine;
+Kairos::CountdownEngine s_engine(0);
 
 lv_obj_t *s_timeLabel = nullptr;
 #if KAIROS_HAS_RTC
@@ -22,6 +23,7 @@ lv_obj_t *s_hintLabel = nullptr;
 lv_obj_t *s_playBtn = nullptr;
 lv_obj_t *s_playLabel = nullptr;
 lv_obj_t *s_stopBtn = nullptr;
+lv_obj_t *s_stopLabel = nullptr;
 
 bool isSwiping() {
     const lv_indev_t *indev = lv_indev_get_act();
@@ -46,7 +48,8 @@ void refreshTimerUi(int64_t nowUs) {
             char endBuf[8] = {};
             KairosMath::formatClockHHMM(hr, mn, curBuf, sizeof(curBuf));
             KairosMath::formatEndTimeHHMM(hr, mn, remSec, endBuf, sizeof(endBuf));
-            lv_label_set_text_fmt(s_clockLabel, "%s | End %s", curBuf, endBuf);
+            lv_label_set_text_fmt(
+                s_clockLabel, "%s | %s %s", curBuf, I18n::strings().timerEndPrefix, endBuf);
         } else {
             lv_label_set_text(s_clockLabel, "");
         }
@@ -122,7 +125,7 @@ void onStopResetEvent(lv_event_t *e) {
         if (!isSwiping() && s_engine.shortStopTap(nowUs)) {
             HapticAudio::playClick();
             if (s_hintLabel) {
-                lv_label_set_text(s_hintLabel, "Hold 1.5s: Reset");
+                lv_label_set_text(s_hintLabel, I18n::strings().timerHoldReset);
             }
             refreshTimerUi(nowUs);
         }
@@ -137,15 +140,10 @@ void onAddMinutesClicked(lv_event_t *e) {
     }
     const uint32_t mins = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(lv_event_get_user_data(e)));
     const int64_t nowUs = esp_timer_get_time();
-
     HapticAudio::playClick();
     s_engine.addMinutes(mins, nowUs);
     if (s_hintLabel) {
-#if KAIROS_HAS_DEVICE_SCREEN
-        lv_label_set_text(s_hintLabel, LV_SYMBOL_LEFT " Swipe " LV_SYMBOL_RIGHT);
-#else
-        lv_label_set_text(s_hintLabel, "Swipe " LV_SYMBOL_LEFT);
-#endif
+        lv_label_set_text_fmt(s_hintLabel, LV_SYMBOL_LEFT " %s " LV_SYMBOL_RIGHT, I18n::strings().swipe);
     }
     refreshTimerUi(nowUs);
 }
@@ -242,7 +240,7 @@ void create(lv_obj_t *parent) {
 #endif
 
     s_timeLabel = lv_label_create(parent);
-    lv_label_set_text(s_timeLabel, "15:00");
+    lv_label_set_text(s_timeLabel, "00:00");
     lv_obj_set_style_text_font(s_timeLabel, timeFont, 0);
     lv_obj_set_style_text_letter_space(s_timeLabel, timeLetterSpace, 0);
     lv_obj_set_style_text_color(s_timeLabel, lv_color_hex(0xFFFFFF), 0);
@@ -261,7 +259,6 @@ void create(lv_obj_t *parent) {
     lv_obj_add_event_cb(s_playBtn, onPlayPauseClicked, LV_EVENT_SHORT_CLICKED, nullptr);
 
     s_playLabel = lv_label_create(s_playBtn);
-    lv_label_set_text(s_playLabel, "PLAY /\nPAUSA");
     lv_obj_set_style_text_align(s_playLabel, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(s_playLabel, pillFont, 0);
     lv_obj_set_style_text_color(s_playLabel, lv_color_hex(0xFFFFFF), 0);
@@ -279,29 +276,23 @@ void create(lv_obj_t *parent) {
     lv_obj_add_flag(s_stopBtn, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
     lv_obj_add_event_cb(s_stopBtn, onStopResetEvent, LV_EVENT_ALL, nullptr);
 
-    lv_obj_t *stopLbl = lv_label_create(s_stopBtn);
-    lv_label_set_text(stopLbl, "STOP /\nRESET");
-    lv_obj_set_style_text_align(stopLbl, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(stopLbl, pillFont, 0);
-    lv_obj_set_style_text_color(stopLbl, lv_color_hex(0xFFFFFF), 0);
-    lv_obj_center(stopLbl);
+    s_stopLabel = lv_label_create(s_stopBtn);
+    lv_obj_set_style_text_align(s_stopLabel, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_font(s_stopLabel, pillFont, 0);
+    lv_obj_set_style_text_color(s_stopLabel, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_center(s_stopLabel);
 
     createQuickAddButton(parent, 1, "+1\nmin", -quickOffX, quickOffY);
     createQuickAddButton(parent, 2, "+2\nmin",          0, quickOffY);
     createQuickAddButton(parent, 5, "+5\nmin",  quickOffX, quickOffY);
 
     s_hintLabel = lv_label_create(parent);
-#if KAIROS_HAS_DEVICE_SCREEN
-    lv_label_set_text(s_hintLabel, LV_SYMBOL_LEFT " Swipe " LV_SYMBOL_RIGHT);
-#else
-    lv_label_set_text(s_hintLabel, "Swipe " LV_SYMBOL_LEFT);
-#endif
     lv_obj_set_style_text_font(s_hintLabel, hintFont, 0);
     lv_obj_set_style_text_color(s_hintLabel, lv_color_hex(0xCBD5E1), 0);
     lv_obj_align(s_hintLabel, LV_ALIGN_BOTTOM_MID, 0, hintOffY);
 
     lv_timer_create(timerTickCb, 100, nullptr);
-    refreshTimerUi(esp_timer_get_time());
+    refreshLanguage();
 }
 
 void setRemainingSeconds(uint32_t seconds) {
@@ -315,12 +306,50 @@ void togglePlayPause() {
     refreshTimerUi(nowUs);
 }
 
+void stopAndReset() {
+    s_engine.setRemainingSeconds(0);
+    if (s_hintLabel) {
+        lv_label_set_text(s_hintLabel, "00:00 RESET");
+    }
+    refreshTimerUi(esp_timer_get_time());
+}
+
+void addMinutes(uint32_t minutes) {
+    const int64_t nowUs = esp_timer_get_time();
+    s_engine.addMinutes(minutes, nowUs);
+    refreshTimerUi(nowUs);
+}
+
+void subtractMinutes(uint32_t minutes) {
+    const int64_t nowUs = esp_timer_get_time();
+    s_engine.subtractMinutes(minutes, nowUs);
+    refreshTimerUi(nowUs);
+}
+
+void refreshLanguage() {
+    const Kairos::UiStrings &str = I18n::strings();
+    if (s_playLabel) {
+        lv_label_set_text(s_playLabel, str.timerPlayPause);
+    }
+    if (s_stopLabel) {
+        lv_label_set_text(s_stopLabel, str.timerStopReset);
+    }
+    if (s_hintLabel) {
+        lv_label_set_text_fmt(s_hintLabel, LV_SYMBOL_LEFT " %s " LV_SYMBOL_RIGHT, str.swipe);
+    }
+    refreshTimerUi(esp_timer_get_time());
+}
+
 void getFormattedRemaining(char *buf, size_t bufSize) {
     KairosMath::formatTimerMMSS(s_engine.displaySeconds(esp_timer_get_time()), buf, bufSize);
 }
 
 uint32_t getRemainingSeconds() {
     return s_engine.displaySeconds(esp_timer_get_time());
+}
+
+bool isTimerSet() {
+    return (s_engine.displaySeconds(esp_timer_get_time()) > 0U) || s_engine.isRunning();
 }
 
 bool isRunning() {

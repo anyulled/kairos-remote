@@ -20,7 +20,7 @@ enum class TimerEvent : uint8_t {
 class CountdownEngine {
 public:
     static constexpr int64_t HOLD_RESET_US = 1500000LL;
-    static constexpr uint64_t MAX_TIMER_MS = 5999000ULL;     // 99:59
+    static constexpr uint64_t MAX_TIMER_MS = 120ULL * 60000ULL;  // 120:00
     static constexpr uint64_t DEFAULT_TIMER_MS = 15ULL * 60000ULL;
     static constexpr uint64_t AMBER_THRESHOLD_MS = 120000ULL;
     static constexpr uint64_t ONE_MIN_THRESHOLD_MS = 60000ULL;
@@ -81,6 +81,26 @@ public:
         if (nextMs > MAX_TIMER_MS) {
             nextMs = MAX_TIMER_MS;
         }
+        m_remainingMs = nextMs;
+        syncWarningFlags(nextMs);
+        if (m_running) {
+            m_targetEndUs = nowUs + static_cast<int64_t>(nextMs) * 1000LL;
+        }
+    }
+
+    void subtractMinutes(uint32_t minutes, int64_t nowUs) {
+        const uint64_t subMs = static_cast<uint64_t>(minutes) * 60000ULL;
+        m_resetTriggered = false;
+        const uint64_t curMs = remainingMs(nowUs);
+        if (curMs <= subMs) {
+            m_running = false;
+            m_expired = false;
+            m_remainingMs = 0;
+            syncWarningFlags(0);
+            return;
+        }
+        const uint64_t nextMs = curMs - subMs;
+        m_expired = false;
         m_remainingMs = nextMs;
         syncWarningFlags(nextMs);
         if (m_running) {

@@ -4,14 +4,14 @@
 #include <lvgl.h>
 
 /**
- * Screen 4 (M5Stack StopWatch C152): Device telemetry & hardware controls
- * (fast charge 185/425 mA, IMU gestures, touch lock, mic voice-cue, power-off).
+ * Screen 4: Menu & Device Controls across all boards
+ * (3-way EN/ES/CA language switch, plus M5Stack C152 telemetry, fast charge, and power-off).
  */
 namespace ScreenDevice {
 
 void create(lv_obj_t *parent);
 void refreshTelemetry();
-bool isImuFeaturesEnabled();
+void refreshLanguage();
 
 } // namespace ScreenDevice
 

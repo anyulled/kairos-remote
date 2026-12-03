@@ -8,9 +8,8 @@
 #include "audio/haptic_click.h"
 #include "ble/hid_keyboard.h"
 #include "board_pins.h"
+#include "drivers/board_hal.h"
 #include "drivers/button_logic.h"
-#include "drivers/display_co5300.h"
-#include "drivers/touch_stopwatch.h"
 #include "power/power_manager.h"
 #include "ui/screen_timer.h"
 #include "ui/ui_manager.h"
@@ -32,43 +31,90 @@ void begin() {
 }
 
 void update() {
-    const bool physA = (digitalRead(PIN_BTN_A) == LOW);
-    const bool physB = (digitalRead(PIN_BTN_B) == LOW);
-    const bool flipped = DisplayCo5300::isFlipped180();
-    const bool logicalA = flipped ? physB : physA;
-    const bool logicalB = flipped ? physA : physB;
+    const bool rawA = (digitalRead(PIN_BTN_A) == LOW);
+    const bool rawB = (digitalRead(PIN_BTN_B) == LOW);
 
-    const Kairos::ButtonAction action = s_engine.update(logicalA, logicalB, esp_timer_get_time());
-    switch (action) {
-        case Kairos::ButtonAction::SHORT_B:
-            PowerManager::notifyTouchActivity();
-            HapticAudio::playClick();
-            BleHidKeyboard::sendKey(KEY_SPACE);
-            break;
-        case Kairos::ButtonAction::SHORT_A:
-            PowerManager::notifyTouchActivity();
+    const Kairos::ButtonAction action = s_engine.update(rawA, rawB, esp_timer_get_time());
+    const bool glance = UiManager::isGlanceActive();
+    const uint8_t tile = UiManager::getActiveTileIndex();
+    const Kairos::StopwatchCommand cmd = Kairos::resolveStopwatchCommand(action, tile, glance);
+    if (cmd == Kairos::StopwatchCommand::NONE) {
+        return;
+    }
+
+    if (cmd == Kairos::StopwatchCommand::WAKE_FULL_UI) {
+        PowerManager::notifyTouchActivity();
+        UiManager::setGlanceMode(false);
+        DisplayHal::setBrightness(FULL_BRIGHTNESS_PCT);
+        HapticAudio::playStageClick();
+        return;
+    }
+
+    if (cmd == Kairos::StopwatchCommand::GO_HOME_TILE) {
+        PowerManager::notifyTouchActivity();
+        if (glance) {
+            UiManager::setGlanceMode(false);
+            DisplayHal::setBrightness(FULL_BRIGHTNESS_PCT);
+        }
+        HapticAudio::playStageClick();
+        UiManager::setActiveTile(0, true);
+        return;
+    }
+
+    if (glance) {
+        PowerManager::notifyGlanceActivity();
+    } else {
+        PowerManager::notifyTouchActivity();
+    }
+
+    switch (cmd) {
+        case Kairos::StopwatchCommand::SLIDE_PREV:
             HapticAudio::playPrevClick();
             BleHidKeyboard::sendKey(KEY_LEFT_ARROW);
             break;
-        case Kairos::ButtonAction::LONG_A:
-            PowerManager::notifyTouchActivity();
+        case Kairos::StopwatchCommand::SLIDE_NEXT:
+            HapticAudio::playClick();
+            BleHidKeyboard::sendKey(KEY_SPACE);
+            break;
+        case Kairos::StopwatchCommand::STAGE_OVERVIEW:
+            HapticAudio::playStageClick();
+            BleHidKeyboard::sendKey(KEY_ESC);
+            break;
+        case Kairos::StopwatchCommand::STAGE_BLACKOUT:
             HapticAudio::playStageClick();
             BleHidKeyboard::sendChar('b');
             break;
-        case Kairos::ButtonAction::LONG_B:
-            PowerManager::notifyTouchActivity();
+        case Kairos::StopwatchCommand::STAGE_HOME:
             HapticAudio::playStageClick();
+            BleHidKeyboard::sendKey(KEY_HOME);
+            break;
+        case Kairos::StopwatchCommand::STAGE_ENTER:
+            HapticAudio::playStageClick();
+            BleHidKeyboard::sendKey(KEY_RETURN);
+            break;
+        case Kairos::StopwatchCommand::TIMER_STOP_RESET:
+            HapticAudio::playStageClick();
+            ScreenTimer::stopAndReset();
+            break;
+        case Kairos::StopwatchCommand::TIMER_PLAY_PAUSE:
+            HapticAudio::playClick();
             ScreenTimer::togglePlayPause();
             break;
-        case Kairos::ButtonAction::COMBO_AB: {
-            PowerManager::notifyTouchActivity();
-            HapticAudio::playStageClick();
-            const bool nextLocked = !TouchStopwatch::isUserLocked();
-            TouchStopwatch::setTouchLocked(nextLocked);
-            UiManager::updateLockStatus(nextLocked);
+        case Kairos::StopwatchCommand::TIMER_SUB_5M:
+            HapticAudio::playPrevClick();
+            ScreenTimer::subtractMinutes(5);
             break;
-        }
-        case Kairos::ButtonAction::NONE:
+        case Kairos::StopwatchCommand::TIMER_ADD_5M:
+            HapticAudio::playClick();
+            ScreenTimer::addMinutes(5);
+            break;
+        case Kairos::StopwatchCommand::TIMER_ADD_10M:
+            HapticAudio::playClick();
+            ScreenTimer::addMinutes(10);
+            break;
+        case Kairos::StopwatchCommand::GO_HOME_TILE:
+        case Kairos::StopwatchCommand::WAKE_FULL_UI:
+        case Kairos::StopwatchCommand::NONE:
             break;
     }
 }
