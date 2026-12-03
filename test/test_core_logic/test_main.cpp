@@ -5,6 +5,7 @@
 #include "drivers/button_logic.h"
 #include "drivers/imu_logic.h"
 #include "power/power_state.h"
+#include "ui/i18n.h"
 #include "ui/nav_math.h"
 #include "ui/timer_engine.h"
 
@@ -15,6 +16,7 @@ using Kairos::ImuGestureEngine;
 using Kairos::ImuStepResult;
 using Kairos::PowerPolicy;
 using Kairos::PowerStepResult;
+using Kairos::StopwatchCommand;
 using Kairos::TimerEvent;
 using Kairos::VoiceCueDetector;
 using KairosMath::NavZone;
@@ -116,8 +118,11 @@ void test_timer_formatting(void) {
     KairosMath::formatTimerMMSS(900, buf, sizeof(buf));
     TEST_ASSERT_EQUAL_STRING("15:00", buf);
 
-    KairosMath::formatTimerMMSS(7000, buf, sizeof(buf));
-    TEST_ASSERT_EQUAL_STRING("99:59", buf);
+    KairosMath::formatTimerMMSS(7200, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_STRING("120:00", buf);
+
+    KairosMath::formatTimerMMSS(9000, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_STRING("120:00", buf);
 }
 
 void test_hid_ascii_keymap(void) {
@@ -170,9 +175,17 @@ void test_timer_engine_play_pause_and_live_add(void) {
     now += 60000000LL;
     TEST_ASSERT_EQUAL_UINT32(390, timer.displaySeconds(now));
 
-    // Clamps at 99:59
+    // Clamps at 120:00
     timer.addMinutes(120, now);
-    TEST_ASSERT_EQUAL_UINT32(5999, timer.displaySeconds(now));
+    TEST_ASSERT_EQUAL_UINT32(7200, timer.displaySeconds(now));
+
+    // Subtract -5m and clamp to 00:00
+    timer.subtractMinutes(5, now);
+    TEST_ASSERT_EQUAL_UINT32(6900, timer.displaySeconds(now));
+    timer.subtractMinutes(200, now);
+    TEST_ASSERT_EQUAL_UINT32(0, timer.displaySeconds(now));
+    TEST_ASSERT_FALSE(timer.isRunning());
+    TEST_ASSERT_FALSE(timer.isExpired());
 }
 
 void test_timer_engine_expiration_fires_once(void) {
@@ -318,15 +331,19 @@ void test_dual_button_short_long_and_combo(void) {
     TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::SHORT_A),
                             static_cast<uint8_t>(btns.update(false, false, now + 115000LL)));
 
-    // Long press B: hold >= 600 ms fires LONG_B and release is swallowed
+    // Long press B: hold >= 600 ms fires LONG_B, continues emitting REPEAT_B every 400 ms, and release is swallowed
     now = 300000LL;
     btns.update(false, true, now);
     btns.update(false, true, now + 35000LL);
     TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::LONG_B),
                             static_cast<uint8_t>(btns.update(false, true, now + 640000LL)));
-    btns.update(false, false, now + 700000LL);
     TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::NONE),
-                            static_cast<uint8_t>(btns.update(false, false, now + 735000LL)));
+                            static_cast<uint8_t>(btns.update(false, true, now + 800000LL)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::REPEAT_B),
+                            static_cast<uint8_t>(btns.update(false, true, now + 1050000LL)));
+    btns.update(false, false, now + 1100000LL);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::NONE),
+                            static_cast<uint8_t>(btns.update(false, false, now + 1135000LL)));
 
     // Combo A+B: hold both >= 600 ms fires COMBO_AB and swallows both releases
     now = 1200000LL;
@@ -406,6 +423,115 @@ void test_voice_cue_detector_threshold_and_level(void) {
     TEST_ASSERT_FALSE(det.processFrame(loud, 64));
 }
 
+void test_stopwatch_per_screen_button_mapping(void) {
+    using Kairos::resolveStopwatchCommand;
+
+    // Tile 0: Navigation
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::SLIDE_PREV),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::SHORT_A, 0, false)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::SLIDE_NEXT),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::SHORT_B, 0, false)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::GO_HOME_TILE),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::LONG_A, 0, false)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_PLAY_PAUSE),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::LONG_B, 0, false)));
+
+    // Tile 1: Stage
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::STAGE_OVERVIEW),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::SHORT_A, 1, false)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::STAGE_BLACKOUT),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::SHORT_B, 1, false)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::STAGE_HOME),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::LONG_A, 1, false)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::STAGE_ENTER),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::LONG_B, 1, false)));
+
+    // Tile 2: Timer
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_STOP_RESET),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::SHORT_A, 2, false)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_ADD_5M),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::SHORT_B, 2, false)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_SUB_5M),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::LONG_A, 2, false)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_SUB_5M),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::REPEAT_A, 2, false)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_ADD_10M),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::LONG_B, 2, false)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_ADD_10M),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::REPEAT_B, 2, false)));
+
+    // Tile 3: Menu / Device (touch lock removed)
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::NONE),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::SHORT_A, 3, false)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::NONE),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::SHORT_B, 3, false)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::GO_HOME_TILE),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::LONG_A, 3, false)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::NONE),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::LONG_B, 3, false)));
+
+    // Tile 4: About Me
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::NONE),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::SHORT_A, 4, false)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::NONE),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::SHORT_B, 4, false)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::GO_HOME_TILE),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::LONG_A, 4, false)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::NONE),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::LONG_B, 4, false)));
+
+    // Stage Glance overlay (overrides active tile)
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::SLIDE_PREV),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::SHORT_A, 3, true)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::SLIDE_NEXT),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::SHORT_B, 3, true)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::STAGE_BLACKOUT),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::LONG_A, 3, true)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::WAKE_FULL_UI),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::LONG_B, 3, true)));
+
+    // Global A+B combo returns to Screen 1 from any screen (including Glance) & NONE
+    for (uint8_t tile = 0; tile <= 4; ++tile) {
+        TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::GO_HOME_TILE),
+                                static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::COMBO_AB, tile, false)));
+    }
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::GO_HOME_TILE),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::COMBO_AB, 3, true)));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::NONE),
+                            static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::NONE, 0, false)));
+
+    // PowerPolicy::keepAliveWithoutWake keeps dimmed Glance active while delaying deep sleep
+    PowerPolicy policy;
+    policy.reset(0, 3950.0f);
+    policy.evaluate(PowerPolicy::DIM_TIMEOUT_US + 1000LL, false);
+    TEST_ASSERT_TRUE(policy.isDimmed());
+    policy.keepAliveWithoutWake(PowerPolicy::SLEEP_TIMEOUT_US - 1000LL);
+    TEST_ASSERT_TRUE(policy.isDimmed());
+    const PowerStepResult r = policy.evaluate(PowerPolicy::SLEEP_TIMEOUT_US + 1000LL, false);
+    TEST_ASSERT_FALSE(r.enterDeepSleep);
+}
+
+void test_i18n_and_glance_datetime_formatting(void) {
+    using Kairos::Language;
+
+    // 2026-12-03 is Thursday (weekday 4)
+    TEST_ASSERT_EQUAL_UINT8(4, Kairos::weekdayFromDate(2026, 12, 3));
+
+    char buf[32] = {};
+    Kairos::formatDateTimeGlance(Language::EN, 2026, 12, 3, 17, 22, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_STRING("Thu 3 Dec, 17:22", buf);
+
+    Kairos::formatDateTimeGlance(Language::ES, 2026, 12, 3, 17, 22, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_STRING("Jue 3 Dic, 17:22", buf);
+
+    Kairos::formatDateTimeGlance(Language::CA, 2026, 12, 3, 17, 22, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_STRING("Dj 3 Des, 17:22", buf);
+
+    TEST_ASSERT_EQUAL_STRING("OVERVIEW", Kairos::stringsFor(Language::EN).stageOverview);
+    TEST_ASSERT_EQUAL_STRING("NEGRO", Kairos::stringsFor(Language::ES).stageBlack);
+    TEST_ASSERT_EQUAL_STRING("ENDAVANT", Kairos::stringsFor(Language::CA).navCenter);
+}
+
 int main(int argc, char **argv) {
     (void)argc;
     (void)argv;
@@ -427,5 +553,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_dual_button_short_long_and_combo);
     RUN_TEST(test_imu_gestures_wake_flip_facedown);
     RUN_TEST(test_voice_cue_detector_threshold_and_level);
+    RUN_TEST(test_stopwatch_per_screen_button_mapping);
+    RUN_TEST(test_i18n_and_glance_datetime_formatting);
     return UNITY_END();
 }

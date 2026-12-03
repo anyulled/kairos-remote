@@ -6,7 +6,8 @@
 
 /**
  * QSPI AMOLED display driver for the Chipone CO5300 (468x468 logical, 1.75" round)
- * on the M5Stack StopWatch C152, with 2-pixel XY alignment and PSRAM draw buffers.
+ * on the M5Stack StopWatch C152, with 2-pixel XY alignment, internal DMA SRAM
+ * double-buffering, async QSPI DMA transfers, and hardware TE VSync.
  */
 namespace DisplayCo5300 {
 

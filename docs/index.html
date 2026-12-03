@@ -6,7 +6,7 @@
     <title>Kairos-remote — BLE HID Touch Controller &amp; Stage Timer</title>
     <meta
       name="description"
-      content="Open-source circular BLE HID presentation controller for reveal.js supporting Waveshare ESP32-S3-Touch-LCD-1.46, Waveshare 1.28, and M5Stack StopWatch C152 AMOLED with LVGL 8.4, haptics, IMU, RTC, and 3D-printable enclosure."
+      content="Open-source circular BLE HID presentation controller for reveal.js supporting Waveshare ESP32-S3-Touch-LCD-1.46, Waveshare 1.28, and M5Stack StopWatch C152 AMOLED with LVGL 8.4, haptics, EN/ES/CA i18n, RTC, and 3D-printable enclosure."
     />
     <style>
       :root {
@@ -192,7 +192,7 @@
       }
       .screens-grid {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
         gap: 20px;
       }
       .card {
@@ -298,6 +298,8 @@
           <a href="#models" data-lang="en">Models</a>
           <a href="#screens" data-lang="es">Pantallas</a>
           <a href="#screens" data-lang="en">Screens</a>
+          <a href="#buttons" data-lang="es">Botones C152</a>
+          <a href="#buttons" data-lang="en">C152 Buttons</a>
           <a href="#hardware">Hardware</a>
           <a href="#quickstart" data-lang="es">Inicio rápido</a>
           <a href="#quickstart" data-lang="en">Quick Start</a>
@@ -321,13 +323,13 @@
             Sustituye los pasadores de dos botones por una pantalla circular táctil compatible con
             <strong>Waveshare 1.46"</strong>, <strong>Waveshare 1.28"</strong> y
             <strong>M5Stack StopWatch C152 (AMOLED)</strong>. Se empareja como teclado Bluetooth estándar
-            sin drivers e integra navegación 2D para <code>reveal.js</code>, vibración, IMU, RTC y carcasa 3D.
+            sin drivers e integra navegación 2D para <code>reveal.js</code>, vibración, soporte EN/ES/CA, RTC y carcasa 3D.
           </p>
           <p class="lead" data-lang="en">
             Replaces conventional two-button clickers with a circular touchscreen controller targeting
             <strong>Waveshare 1.46"</strong>, <strong>Waveshare 1.28"</strong>, and
             <strong>M5Stack StopWatch C152 (AMOLED)</strong>. Pairs as a standard driverless Bluetooth HID keyboard
-            with 2D <code>reveal.js</code> navigation, haptics, IMU gestures, RTC clock, and a 3D-printable shell.
+            with 2D <code>reveal.js</code> navigation, haptics, EN/ES/CA UI, RTC clock, and a 3D-printable shell.
           </p>
           <div class="cta-row">
             <a class="btn btn-primary" href="./demo/" data-lang="es">Probar Demo reveal.js</a>
@@ -389,14 +391,14 @@
             <h3>M5Stack StopWatch C152</h3>
             <p><code>m5stack_stopwatch_c152</code></p>
             <ul data-lang="es">
-              <li>AMOLED 1.75" <code>468×468</code> QSPI (<code>CO5300</code>)</li>
-              <li>Vibración lineal, <code>ES8311</code> altavoz/mic, <code>BtnA</code>/<code>BtnB</code></li>
-              <li><code>BMI270</code> IMU, <code>RX8130CE</code> RTC, <code>M5PM1</code> PMIC + Glance</li>
+              <li>AMOLED 1.75" <code>468×468</code> QSPI 80 MHz DMA + TE</li>
+              <li>Vibración lineal, <code>ES8311</code> altavoz, <code>BtnA</code>/<code>BtnB</code></li>
+              <li><code>RX8130CE</code> RTC, <code>M5PM1</code> PMIC + Stage Glance</li>
             </ul>
             <ul data-lang="en">
-              <li>1.75" <code>468×468</code> QSPI AMOLED (<code>CO5300</code>)</li>
-              <li>Linear vibration motor, <code>ES8311</code> audio/mic, <code>BtnA</code>/<code>BtnB</code></li>
-              <li><code>BMI270</code> IMU, <code>RX8130CE</code> RTC, <code>M5PM1</code> PMIC + Glance</li>
+              <li>1.75" <code>468×468</code> QSPI 80 MHz DMA + TE AMOLED</li>
+              <li>Linear vibration motor, <code>ES8311</code> speaker, <code>BtnA</code>/<code>BtnB</code></li>
+              <li><code>RX8130CE</code> RTC, <code>M5PM1</code> PMIC + Stage Glance</li>
             </ul>
           </article>
         </div>
@@ -406,10 +408,10 @@
         <h2 data-lang="es">Las Vistas Táctiles (LVGL 8.4)</h2>
         <h2 data-lang="en">Swipeable LVGL 8.4 Views</h2>
         <p class="section-sub" data-lang="es">
-          Capturas reales renderizadas desde el firmware. Desliza horizontalmente para alternar entre vistas; la M5Stack C152 añade la 4.ª pantalla de Dispositivo y Energía.
+          Capturas reales renderizadas desde el firmware. Desliza horizontalmente para alternar entre vistas; la M5Stack C152 añade la pantalla de Dispositivo y todas las placas incluyen Sobre mí con QR de LinkedIn.
         </p>
         <p class="section-sub" data-lang="en">
-          Pixel-accurate captures rendered directly from the firmware LVGL 8.4 engine. Swipe horizontally between views; M5Stack C152 adds a 4th Device &amp; Power screen.
+          Pixel-accurate captures rendered directly from the firmware LVGL 8.4 engine. Swipe horizontally between views; M5Stack C152 adds a Device &amp; Power screen and all boards include About Me with LinkedIn QR.
         </p>
 
         <div class="screens-grid">
@@ -418,12 +420,12 @@
             <h3 data-lang="es">1. Navegación</h3>
             <h3 data-lang="en">1. Radial Nav</h3>
             <ul data-lang="es">
-              <li>4 arcos exteriores 90° (<code>Up/Down/Left/Right</code>).</li>
-              <li>Centro <code>SPACE</code> para avance lineal.</li>
+              <li>4 arcos exteriores 90° localizados.</li>
+              <li>Centro <code>AVANCE</code> / <code>NEXT</code> / <code>ENDAVANT</code>.</li>
             </ul>
             <ul data-lang="en">
-              <li>4 outer 90° arcs (<code>Up/Down/Left/Right</code>).</li>
-              <li>Center <code>SPACE</code> for slide/fragment advance.</li>
+              <li>4 localized outer 90° arcs.</li>
+              <li>Center <code>NEXT</code> advance button.</li>
             </ul>
           </article>
 
@@ -432,12 +434,12 @@
             <h3 data-lang="es">2. Escenario</h3>
             <h3 data-lang="en">2. Stage Control</h3>
             <ul data-lang="es">
-              <li><code>ESC</code> Overview · <code>b</code> Negro.</li>
-              <li><code>HOME</code> Inicio · <code>f</code> Fullscreen · <code>ENTER</code>.</li>
+              <li>Overview · Negro · Inicio · Completa.</li>
+              <li>Botón central <code>OK</code> (EN / ES / CA).</li>
             </ul>
             <ul data-lang="en">
-              <li><code>ESC</code> Overview · <code>b</code> Blackout.</li>
-              <li><code>HOME</code> First Slide · <code>f</code> Fullscreen · <code>ENTER</code>.</li>
+              <li>Overview · Black · Home · Fullscreen.</li>
+              <li>Center <code>OK</code> confirmation (EN / ES / CA).</li>
             </ul>
           </article>
 
@@ -446,32 +448,141 @@
             <h3 data-lang="es">3. Cronómetro</h3>
             <h3 data-lang="en">3. Stage Timer</h3>
             <ul data-lang="es">
-              <li>Reloj hardware + fin estimado (C152 RTC).</li>
+              <li>Hasta <code>120:00</code> + fecha/hora RTC en reposo.</li>
               <li>Avisos hápticos a <code>02:00</code>, <code>01:00</code> y <code>00:00</code>.</li>
             </ul>
             <ul data-lang="en">
-              <li>Hardware countdown + RTC end time (C152).</li>
+              <li>Up to <code>120:00</code> + RTC date/time in Glance.</li>
               <li>Haptic warnings at <code>02:00</code>, <code>01:00</code> &amp; <code>00:00</code>.</li>
             </ul>
           </article>
 
           <article class="card">
-            <img class="screen-img" src="./assets/screen4_device_c152.png" alt="Pantalla 4: Dispositivo y Energía C152" />
-            <h3 data-lang="es">4. Dispositivo (C152)</h3>
-            <h3 data-lang="en">4. Device (C152)</h3>
+            <img class="screen-img" src="./assets/screen4_device_c152.png" alt="Pantalla 4: Menú y Energía" />
+            <h3 data-lang="es">4. Menú (EN/ES/CA)</h3>
+            <h3 data-lang="en">4. Menu (EN/ES/CA)</h3>
             <ul data-lang="es">
-              <li>Carga <code>185/425 mA</code>, IMU y bloqueo táctil.</li>
-              <li>Inicio por voz (micrófono) y apagado 1.5 s.</li>
+              <li>Selector 3 idiomas persistido en NVS.</li>
+              <li>Carga <code>185/425 mA</code> y apagado 1.5 s (C152).</li>
             </ul>
             <ul data-lang="en">
-              <li><code>185/425 mA</code> charge toggle, IMU &amp; touch lock.</li>
-              <li>Voice-cue timer start (mic) &amp; 1.5 s power-off.</li>
+              <li>Persistent 3-way language switch.</li>
+              <li><code>185/425 mA</code> charge &amp; 1.5 s power-off (C152).</li>
+            </ul>
+          </article>
+
+          <article class="card">
+            <img class="screen-img" src="./assets/screen_about.png" alt="Pantalla Sobre mí con QR de LinkedIn" />
+            <h3 data-lang="es">4/5. Sobre mí (QR)</h3>
+            <h3 data-lang="en">4/5. About Me (QR)</h3>
+            <ul data-lang="es">
+              <li>Código QR nativo (<code>lv_qrcode</code>) a LinkedIn.</li>
+              <li>Anyul Rivas · <code>@anyulled</code> en todas las placas.</li>
+            </ul>
+            <ul data-lang="en">
+              <li>Native <code>lv_qrcode</code> LinkedIn profile card.</li>
+              <li>Anyul Rivas · <code>@anyulled</code> on all 3 boards.</li>
             </ul>
           </article>
         </div>
 
-        <img class="strip-img" src="./assets/screens_preview_c152.png" alt="M5Stack C152 4 LVGL Screens" />
-        <img class="strip-img" src="./assets/screens_preview_128.png" alt="Waveshare 1.28 3 LVGL Screens" />
+        <img class="strip-img" src="./assets/screens_preview_c152.png" alt="M5Stack C152 5 LVGL Screens" />
+        <img class="strip-img" src="./assets/screens_preview_128.png" alt="Waveshare 1.28 5 LVGL Screens" />
+      </section>
+
+      <section id="buttons">
+        <h2 data-lang="es">Botones Físicos M5Stack C152 (Por Pantalla)</h2>
+        <h2 data-lang="en">M5Stack C152 Side Buttons (Per-Screen Mapping)</h2>
+        <p class="section-sub" data-lang="es">
+          Mantener <code>BtnA + BtnB</code> (<code>600 ms</code>) regresa a la <strong>Pantalla 1 (Navegación)</strong> desde cualquier vista (incluyendo Stage Glance atenuado).
+        </p>
+        <p class="section-sub" data-lang="en">
+          Holding <code>BtnA + BtnB</code> (<code>600 ms</code>) returns to <strong>Screen 1 (Navigation)</strong> from any view (including dimmed Stage Glance).
+        </p>
+
+        <table>
+          <thead>
+            <tr>
+              <th data-lang="es">Pantalla</th>
+              <th data-lang="en">Screen</th>
+              <th data-lang="es"><code>BtnA</code> corto (izq.)</th>
+              <th data-lang="en">Short <code>BtnA</code> (Left)</th>
+              <th data-lang="es"><code>BtnB</code> corto (der.)</th>
+              <th data-lang="en">Short <code>BtnB</code> (Right)</th>
+              <th data-lang="es"><code>BtnA</code> largo (<code>600 ms</code>)</th>
+              <th data-lang="en">Long <code>BtnA</code> (<code>600 ms</code>)</th>
+              <th data-lang="es"><code>BtnB</code> largo (<code>600 ms</code>)</th>
+              <th data-lang="en">Long <code>BtnB</code> (<code>600 ms</code>)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td data-lang="es"><strong>1 · Navegación</strong></td>
+              <td data-lang="en"><strong>1 · Navigation</strong></td>
+              <td data-lang="es">Diapositiva anterior (<code>LEFT</code>)</td>
+              <td data-lang="en">Previous slide (<code>LEFT</code>)</td>
+              <td data-lang="es">Siguiente diapositiva (<code>SPACE</code>)</td>
+              <td data-lang="en">Next slide (<code>SPACE</code>)</td>
+              <td data-lang="es">Inicio (Pantalla 1)</td>
+              <td data-lang="en">Home (Screen 1)</td>
+              <td data-lang="es">Play / Pausa cronómetro</td>
+              <td data-lang="en">Timer Play / Pause</td>
+            </tr>
+            <tr>
+              <td data-lang="es"><strong>2 · Escenario</strong></td>
+              <td data-lang="en"><strong>2 · Stage</strong></td>
+              <td data-lang="es">Vista general (<code>ESC</code>)</td>
+              <td data-lang="en">Overview (<code>ESC</code>)</td>
+              <td data-lang="es">Pantalla negra (<code>b</code>)</td>
+              <td data-lang="en">Blackout (<code>b</code>)</td>
+              <td data-lang="es">Primera diapositiva (<code>HOME</code>)</td>
+              <td data-lang="en">First slide (<code>HOME</code>)</td>
+              <td data-lang="es">Confirmar (<code>ENTER</code>)</td>
+              <td data-lang="en">Confirm (<code>ENTER</code>)</td>
+            </tr>
+            <tr>
+              <td data-lang="es"><strong>3 · Cronómetro</strong></td>
+              <td data-lang="en"><strong>3 · Timer</strong></td>
+              <td data-lang="es">Parar y reiniciar (<code>00:00</code>)</td>
+              <td data-lang="en">Stop &amp; reset (<code>00:00</code>)</td>
+              <td><code>+5 min</code></td>
+              <td data-lang="es"><code>-5 min</code> (repetición)</td>
+              <td data-lang="en"><code>-5 min</code> (repeat)</td>
+              <td data-lang="es"><code>+10 min</code> (hasta 120m)</td>
+              <td data-lang="en"><code>+10 min</code> (up to 120m)</td>
+            </tr>
+            <tr>
+              <td data-lang="es"><strong>4 · Menú / Dispositivo</strong></td>
+              <td data-lang="en"><strong>4 · Menu / Device</strong></td>
+              <td>—</td>
+              <td>—</td>
+              <td data-lang="es">Inicio (Pantalla 1)</td>
+              <td data-lang="en">Home (Screen 1)</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td data-lang="es"><strong>5 · Sobre mí</strong></td>
+              <td data-lang="en"><strong>5 · About Me</strong></td>
+              <td>—</td>
+              <td>—</td>
+              <td data-lang="es">Inicio (Pantalla 1)</td>
+              <td data-lang="en">Home (Screen 1)</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td data-lang="es"><strong>Stage Glance</strong> <em>(atenuado)</em></td>
+              <td data-lang="en"><strong>Stage Glance</strong> <em>(dimmed)</em></td>
+              <td data-lang="es">Diapositiva anterior (<code>LEFT</code>)</td>
+              <td data-lang="en">Previous slide (<code>LEFT</code>)</td>
+              <td data-lang="es">Siguiente diapositiva (<code>SPACE</code>)</td>
+              <td data-lang="en">Next slide (<code>SPACE</code>)</td>
+              <td data-lang="es">Pantalla negra (<code>b</code>)</td>
+              <td data-lang="en">Blackout (<code>b</code>)</td>
+              <td data-lang="es">Despertar UI completa</td>
+              <td data-lang="en">Wake full UI</td>
+            </tr>
+          </tbody>
+        </table>
       </section>
 
       <section id="hardware">
@@ -490,22 +601,22 @@
             <h3 data-lang="en">Haptic Vibration, Audio &amp; AMOLED Glance</h3>
             <p data-lang="es">
               DAC <code>PCM5101</code> (1.46") o códec <code>ES8311</code> + motor lineal (C152) con avisos silenciosos a <code>02:00</code> y <code>01:00</code>.
-              Tras 10 s de reposo, C152 entra en modo <strong>Stage Glance</strong> negro puro (<code>#000000</code> al 25%) y despierta al levantar la muñeca (<code>BMI270</code>).
+              Tras 10 s de reposo, C152 entra en modo <strong>Stage Glance</strong> negro puro (<code>#000000</code> al 25%) con fecha/hora RTC cuando no hay temporizador.
             </p>
             <p data-lang="en">
               <code>PCM5101</code> DAC (1.46") or <code>ES8311</code> codec + linear motor (C152) with silent <code>02:00</code> and <code>01:00</code> haptic cues.
-              After 10 s idle, C152 switches to pure-black <strong>Stage Glance</strong> (<code>#000000</code> at 25%) and wakes on raise-to-wake (<code>BMI270</code>).
+              After 10 s idle, C152 switches to pure-black <strong>Stage Glance</strong> (<code>#000000</code> at 25%) showing RTC date &amp; time when no timer is active.
             </p>
           </div>
           <div class="card">
             <h3 data-lang="es">Botones Físicos C152 y Carcasa 3D (1.46")</h3>
             <h3 data-lang="en">C152 Physical Buttons &amp; 3D Enclosure (1.46")</h3>
             <p data-lang="es">
-              En C152: <code>BtnB</code> corto = <code>SPACE</code>, <code>BtnA</code> corto = <code>ArrowLeft</code>, pulsación larga = Blackout / Play-Pausa, y <code>BtnA+BtnB</code> = bloqueo táctil (con giro automático 180°).
+              En C152, <code>BtnA</code>/<code>BtnB</code> adaptan su función a cada pantalla (incluyendo <code>-5m</code>/<code>+5m</code>/<code>+10m</code> continuos en Cronómetro), <code>BtnA+BtnB</code> vuelve a Pantalla 1 y la pantalla corre por QSPI 80 MHz DMA + TE VSync a 60 FPS.
               Para Waveshare 1.46", CAD paramétrico en <a href="https://github.com/anyulled/kairos-remote/tree/main/hardware/enclosure"><code>hardware/enclosure/</code></a>.
             </p>
             <p data-lang="en">
-              On C152: short <code>BtnB</code> = <code>SPACE</code>, short <code>BtnA</code> = <code>ArrowLeft</code>, long press = Blackout / Play-Pause, and <code>BtnA+BtnB</code> = touch lock (auto-flips 180°).
+              On C152, <code>BtnA</code>/<code>BtnB</code> map per screen (including repeating <code>-5m</code>/<code>+5m</code>/<code>+10m</code> in Timer), <code>BtnA+BtnB</code> returns to Screen 1, and QSPI runs at 80 MHz DMA + TE VSync for tear-free 60 FPS.
               For Waveshare 1.46", parametric CAD lives in <a href="https://github.com/anyulled/kairos-remote/tree/main/hardware/enclosure"><code>hardware/enclosure/</code></a>.
             </p>
           </div>
@@ -537,9 +648,9 @@
             </tr>
             <tr>
               <td><code>m5stack_stopwatch_c152</code></td>
-              <td><code>CO5300</code> 468×468 QSPI · <code>CST820B</code>/<code>CST9217</code></td>
-              <td data-lang="es"><code>ES8311</code> altavoz/mic · Motor <code>IO9</code> · <code>M5PM1</code> · <code>BMI270</code> · <code>RX8130CE</code> · <code>BtnA/B</code></td>
-              <td data-lang="en"><code>ES8311</code> spk/mic · Motor <code>IO9</code> · <code>M5PM1</code> · <code>BMI270</code> · <code>RX8130CE</code> · <code>BtnA/B</code></td>
+              <td><code>CO5300</code> 468×468 QSPI 80 MHz DMA + TE · <code>CST820B</code>/<code>CST9217</code></td>
+              <td data-lang="es"><code>ES8311</code> altavoz · Motor <code>IO9</code> · <code>M5PM1</code> · <code>RX8130CE</code> · <code>BtnA/B</code></td>
+              <td data-lang="en"><code>ES8311</code> spk · Motor <code>IO9</code> · <code>M5PM1</code> · <code>RX8130CE</code> · <code>BtnA/B</code></td>
             </tr>
           </tbody>
         </table>
@@ -549,10 +660,10 @@
         <h2 data-lang="es">Compilación, Tests y Análisis Estático</h2>
         <h2 data-lang="en">Build, Unit Tests &amp; Static Analysis</h2>
         <p class="section-sub" data-lang="es">
-          Validado en CI con 17 pruebas unitarias nativas, <code>cppcheck</code> y compilación estricta (<code>-Wall -Wextra -Wshadow -Werror</code>) para las 3 placas.
+          Validado en CI con 19 pruebas unitarias nativas, <code>cppcheck</code> y compilación estricta (<code>-Wall -Wextra -Wshadow -Werror</code>) para las 3 placas.
         </p>
         <p class="section-sub" data-lang="en">
-          Continuously verified with 17 host unit tests, <code>cppcheck</code> static analysis, and strict firmware builds (<code>-Wall -Wextra -Wshadow -Werror</code>) across all 3 boards.
+          Continuously verified with 19 host unit tests, <code>cppcheck</code> static analysis, and strict firmware builds (<code>-Wall -Wextra -Wshadow -Werror</code>) across all 3 boards.
         </p>
         <pre><code>git clone https://github.com/anyulled/kairos-remote.git
 cd kairos-remote

@@ -19,7 +19,7 @@
 #define KAIROS_HAS_RTC             0
 #define KAIROS_HAS_MIC             0
 #define KAIROS_HAS_AMOLED_GLANCE   0
-#define KAIROS_HAS_DEVICE_SCREEN   0
+#define KAIROS_HAS_DEVICE_SCREEN   1
 
 // --- Display SPI (GC9A01A, 240x240 IPS RGB565) ---
 #define LCD_WIDTH                  240
@@ -70,9 +70,9 @@
 #define KAIROS_HAS_VIBRATION       1
 #define KAIROS_HAS_SIDE_BUTTONS    1
 #define KAIROS_HAS_POWER_HOLD      0
-#define KAIROS_HAS_IMU             1
+#define KAIROS_HAS_IMU             0
 #define KAIROS_HAS_RTC             1
-#define KAIROS_HAS_MIC             1
+#define KAIROS_HAS_MIC             0
 #define KAIROS_HAS_AMOLED_GLANCE   1
 #define KAIROS_HAS_DEVICE_SCREEN   1
 
@@ -88,7 +88,7 @@
 #define PIN_LCD_D1                 42
 #define PIN_LCD_D2                 46
 #define PIN_LCD_D3                 45
-#define LCD_QSPI_FREQ_HZ           (40 * 1000 * 1000)
+#define LCD_QSPI_FREQ_HZ           (80 * 1000 * 1000)
 
 // --- Internal Shared I2C Bus (M5PM1, M5IOE1, Touch, ES8311, RX8130CE, BMI270) ---
 #define PIN_I2C_SDA                47
@@ -153,7 +153,7 @@
 #define KAIROS_HAS_RTC             0
 #define KAIROS_HAS_MIC             0
 #define KAIROS_HAS_AMOLED_GLANCE   0
-#define KAIROS_HAS_DEVICE_SCREEN   0
+#define KAIROS_HAS_DEVICE_SCREEN   1
 
 // --- Display QSPI (SPD2010, 412x412 IPS RGB565) ---
 #define LCD_WIDTH                  412

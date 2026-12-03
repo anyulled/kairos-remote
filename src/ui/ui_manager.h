@@ -6,7 +6,7 @@
 
 /**
  * Manages the circular LVGL Tileview container, top status bar
- * (battery percentage, mute toggle, touch lock indicator, BLE state),
+ * (battery percentage, mute toggle, BLE state),
  * and optional AMOLED true-black Stage Glance overlay.
  */
 namespace UiManager {
@@ -19,11 +19,11 @@ uint8_t getActiveTileIndex();
 void updateBleStatus(bool connected);
 void updateBattery(uint8_t percent, bool charging = false);
 void refreshMuteIcon();
-void updateLockStatus(bool locked);
 
 void setGlanceMode(bool active);
-void updateGlance(const char *timerStr, const char *clockStr,
-                  bool warning, bool expired, bool bleConnected, bool locked);
+bool isGlanceActive();
+void updateGlance(bool timerSet, const char *timerStr, const char *dateTimeStr,
+                  bool warning, bool expired, bool bleConnected);
 
 } // namespace UiManager
 

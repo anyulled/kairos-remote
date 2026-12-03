@@ -93,6 +93,10 @@ void notifyTouchActivity() {
     }
 }
 
+void notifyGlanceActivity() {
+    s_policy.keepAliveWithoutWake(esp_timer_get_time());
+}
+
 bool isDimmed() {
     return s_policy.isDimmed();
 }

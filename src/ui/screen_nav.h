@@ -4,12 +4,13 @@
 #include <lvgl.h>
 
 /**
- * Screen 1: Radial slide navigation for reveal.js
- * Four 90-degree outer arcs (Up, Down, Left, Right) + central SPACE circle.
+ * Screen 1: Radial Touch Navigation for 2D reveal.js decks.
+ * Four outer 90-degree directional arcs surround the central advance button.
  */
 namespace ScreenNav {
 
 void create(lv_obj_t *parent);
+void refreshLanguage();
 
 } // namespace ScreenNav
 

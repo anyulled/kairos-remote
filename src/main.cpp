@@ -1,19 +1,14 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <esp_timer.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 #include <lvgl.h>
 
 #include "board_pins.h"
 #include "audio/haptic_click.h"
-#if KAIROS_HAS_MIC
-#include "audio/mic_voice_cue.h"
-#endif
 #include "ble/hid_keyboard.h"
 #include "drivers/board_hal.h"
-#if KAIROS_HAS_IMU
-#include "drivers/imu_bmi270.h"
-#include "drivers/imu_logic.h"
-#endif
 #if KAIROS_HAS_M5IOE1
 #include "drivers/m5ioe1.h"
 #endif
@@ -30,10 +25,10 @@
 #include "drivers/tca9554.h"
 #endif
 #include "power/power_manager.h"
-#if KAIROS_HAS_DEVICE_SCREEN
-#include "ui/screen_device.h"
-#endif
+#include "ui/i18n.h"
 #include "ui/nav_math.h"
+#include "ui/screen_about.h"
+#include "ui/screen_device.h"
 #include "ui/screen_nav.h"
 #include "ui/screen_stage.h"
 #include "ui/screen_timer.h"
@@ -42,16 +37,8 @@
 namespace {
 
 bool s_lastBleConnected = false;
-#if KAIROS_HAS_IMU
-constexpr int64_t IMU_POLL_INTERVAL_US = 50000LL;
-Kairos::ImuGestureEngine s_imuEngine;
-int64_t s_lastImuPollUs = 0;
-bool s_lastFaceDown = false;
-#endif
-#if KAIROS_HAS_AMOLED_GLANCE || KAIROS_HAS_DEVICE_SCREEN
 constexpr int64_t UI_AUX_REFRESH_US = 250000LL;
 int64_t s_lastAuxRefreshUs = 0;
-#endif
 
 void onTouchActivity(int16_t x, int16_t y, bool pressed) {
     (void)x;
@@ -59,6 +46,14 @@ void onTouchActivity(int16_t x, int16_t y, bool pressed) {
     if (pressed) {
         PowerManager::notifyTouchActivity();
     }
+}
+
+void onLanguageChanged() {
+    ScreenNav::refreshLanguage();
+    ScreenStage::refreshLanguage();
+    ScreenTimer::refreshLanguage();
+    ScreenDevice::refreshLanguage();
+    ScreenAbout::refreshLanguage();
 }
 
 } // namespace
@@ -98,12 +93,6 @@ void setup() {
         Serial.println("[KAIROS] WARNING: RX8130CE init failed");
     }
 #endif
-#if KAIROS_HAS_IMU
-    if (!ImuBmi270::begin()) {
-        Serial.println("[KAIROS] WARNING: BMI270 init failed");
-    }
-    s_imuEngine.reset(esp_timer_get_time());
-#endif
 #if KAIROS_HAS_SIDE_BUTTONS
     StopwatchButtons::begin();
 #endif
@@ -121,13 +110,15 @@ void setup() {
     DisplayHal::registerLvglDisplay();
     TouchHal::registerLvglTouch(TOUCH_SCROLL_LIMIT, TOUCH_SCROLL_THROW);
 
+    I18n::begin();
+    I18n::setOnChangeCallback(onLanguageChanged);
+
     UiManager::begin();
     ScreenNav::create(UiManager::getTile(0));
     ScreenStage::create(UiManager::getTile(1));
     ScreenTimer::create(UiManager::getTile(2));
-#if KAIROS_HAS_DEVICE_SCREEN
     ScreenDevice::create(UiManager::getTile(3));
-#endif
+    ScreenAbout::create(UiManager::getTile(4));
 
     PowerManager::begin();
 
@@ -147,86 +138,38 @@ void loop() {
 #if KAIROS_HAS_SIDE_BUTTONS
     StopwatchButtons::update();
 #endif
-#if KAIROS_HAS_MIC
-    MicVoiceCue::update();
-#endif
-
-    const int64_t nowUs = esp_timer_get_time();
-#if KAIROS_HAS_IMU
-    if ((nowUs - s_lastImuPollUs) >= IMU_POLL_INTERVAL_US) {
-        s_lastImuPollUs = nowUs;
-        if (ScreenDevice::isImuFeaturesEnabled()) {
-            float ax = 0.0f;
-            float ay = 0.0f;
-            float az = 0.0f;
-            if (ImuBmi270::readAccelG(ax, ay, az)) {
-                const Kairos::ImuStepResult imu =
-                    s_imuEngine.update(ax, ay, az, nowUs, PowerManager::isDimmed());
-                if (imu.raiseToWake) {
-                    PowerManager::notifyTouchActivity();
-                }
-                if (imu.flipChanged) {
-                    DisplayCo5300::setFlipped180(imu.targetFlipped);
-                    TouchStopwatch::setFlipped180(imu.targetFlipped);
-                }
-                if (imu.faceDown != s_lastFaceDown) {
-                    s_lastFaceDown = imu.faceDown;
-                    TouchStopwatch::setFaceDownLocked(imu.faceDown);
-                    if (imu.faceDown) {
-                        DisplayHal::setBrightness(DIM_BRIGHTNESS_PCT);
-                        UiManager::setGlanceMode(true);
-                    } else if (!PowerManager::isDimmed()) {
-                        UiManager::setGlanceMode(false);
-                        DisplayHal::setBrightness(FULL_BRIGHTNESS_PCT);
-                    }
-                }
-            }
-        } else if (s_lastFaceDown) {
-            s_lastFaceDown = false;
-            TouchStopwatch::setFaceDownLocked(false);
-            if (!PowerManager::isDimmed()) {
-                UiManager::setGlanceMode(false);
-                DisplayHal::setBrightness(FULL_BRIGHTNESS_PCT);
-            }
-        }
-    }
-#endif
 
     PowerManager::update(bleNow);
 
-#if KAIROS_HAS_AMOLED_GLANCE || KAIROS_HAS_DEVICE_SCREEN
+    const int64_t nowUs = esp_timer_get_time();
     if ((nowUs - s_lastAuxRefreshUs) >= UI_AUX_REFRESH_US) {
         s_lastAuxRefreshUs = nowUs;
 #if KAIROS_HAS_AMOLED_GLANCE
-        if (PowerManager::isDimmed() || s_lastFaceDown) {
+        if (UiManager::isGlanceActive()) {
             char timerBuf[8] = {};
-            char clockBuf[8] = "";
+            char dateTimeBuf[32] = "";
             ScreenTimer::getFormattedRemaining(timerBuf, sizeof(timerBuf));
 #if KAIROS_HAS_RTC
-            uint8_t hr = 0;
-            uint8_t mn = 0;
-            uint8_t sec = 0;
-            if (RtcRx8130::getTime(hr, mn, sec)) {
-                KairosMath::formatClockHHMM(hr, mn, clockBuf, sizeof(clockBuf));
+            RtcRx8130::RtcDateTime dt = {};
+            if (RtcRx8130::getDateTime(dt)) {
+                Kairos::formatDateTimeGlance(
+                    I18n::getLanguage(), dt.year, dt.month, dt.day, dt.hour, dt.minute,
+                    dateTimeBuf, sizeof(dateTimeBuf));
             }
 #endif
-            UiManager::updateGlance(timerBuf, clockBuf,
+            const bool timerSet = ScreenTimer::isTimerSet() || ScreenTimer::isExpired();
+            UiManager::updateGlance(timerSet, timerBuf, dateTimeBuf,
                                     ScreenTimer::isWarningAmber(),
                                     ScreenTimer::isExpired(),
-                                    bleNow,
-                                    TouchStopwatch::isTouchLocked());
+                                    bleNow);
         }
 #endif
-#if KAIROS_HAS_DEVICE_SCREEN
         if (UiManager::getActiveTileIndex() == 3) {
             ScreenDevice::refreshTelemetry();
         }
-#endif
     }
-#else
-    (void)nowUs;
-#endif
 
-    lv_timer_handler();
-    delay(5);
+    const uint32_t nextMs = lv_timer_handler();
+    const uint32_t sleepMs = (nextMs > 5U) ? 5U : ((nextMs < 1U) ? 1U : nextMs);
+    vTaskDelay(pdMS_TO_TICKS(sleepMs));
 }

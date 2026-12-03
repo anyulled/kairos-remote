@@ -48,6 +48,10 @@ public:
         return false;
     }
 
+    void keepAliveWithoutWake(int64_t nowUs) {
+        m_lastActivityUs = nowUs;
+    }
+
     void recordBatterySample(float rawMv) {
         const float clamped = (rawMv < 0.0f) ? 0.0f : rawMv;
         m_filteredMv = (0.80f * m_filteredMv) + (0.20f * clamped);
