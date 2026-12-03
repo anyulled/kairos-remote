@@ -4,13 +4,14 @@
 #include <lvgl.h>
 
 /**
- * Final Tile: Speaker "About Me" screen with scannable LinkedIn QR code,
- * speaker name, and handle across all supported round displays.
+ * Final Tile: Speaker "About Me" screen showing app name/version,
+ * scannable QR code, speaker name, and handle.
  */
 namespace ScreenAbout {
 
 void create(lv_obj_t *parent);
 void refreshLanguage();
+void refreshProfile();
 
 } // namespace ScreenAbout
 

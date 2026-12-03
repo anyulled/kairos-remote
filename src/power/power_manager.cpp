@@ -9,23 +9,15 @@
 #include "board_pins.h"
 #include "ble/hid_keyboard.h"
 #include "drivers/board_hal.h"
-#if KAIROS_HAS_IMU
 #include "drivers/imu_bmi270.h"
-#endif
-#if KAIROS_HAS_M5IOE1
 #include "drivers/m5ioe1.h"
-#endif
-#if KAIROS_HAS_M5PM1
 #include "drivers/m5pm1.h"
-#endif
 #include "power/power_state.h"
 #include "ui/ui_manager.h"
 
 namespace {
 
-#if KAIROS_HAS_AMOLED_GLANCE
-constexpr uint8_t GLANCE_BRIGHTNESS_PCT = 25;
-#endif
+uint8_t s_glanceBrightnessPct = 25U;
 Kairos::PowerPolicy s_policy;
 
 float readRawBatteryMv() {
@@ -54,11 +46,22 @@ void begin() {
     publishBattery();
 }
 
+void applyConfig(uint16_t dimTimeoutSec, uint8_t glanceBrightnessPct, uint16_t sleepTimeoutMin) {
+    s_policy.setTimeouts(dimTimeoutSec, sleepTimeoutMin);
+    s_glanceBrightnessPct =
+        (glanceBrightnessPct < 5U) ? 5U : ((glanceBrightnessPct > 80U) ? 80U : glanceBrightnessPct);
+    if (s_policy.isDimmed()) {
+        DisplayHal::setBrightness(s_glanceBrightnessPct);
+    }
+}
+
+void setSleepInhibited(bool inhibited) {
+    s_policy.setSleepInhibited(inhibited);
+}
+
 void notifyTouchActivity() {
     if (s_policy.notifyTouch(esp_timer_get_time())) {
-#if KAIROS_HAS_AMOLED_GLANCE
         UiManager::setGlanceMode(false);
-#endif
         DisplayHal::setBrightness(FULL_BRIGHTNESS_PCT);
     }
 }
@@ -69,24 +72,20 @@ void notifyGlanceActivity() {
 
 bool toggleGlance() {
     const bool dimmed = s_policy.toggleDimmed(esp_timer_get_time());
-#if KAIROS_HAS_AMOLED_GLANCE
     if (dimmed) {
-        DisplayHal::setBrightness(GLANCE_BRIGHTNESS_PCT);
+        DisplayHal::setBrightness(s_glanceBrightnessPct);
         UiManager::setGlanceMode(true);
     } else {
         UiManager::setGlanceMode(false);
         DisplayHal::setBrightness(FULL_BRIGHTNESS_PCT);
     }
-#else
-    DisplayHal::setBrightness(dimmed ? DIM_BRIGHTNESS_PCT : FULL_BRIGHTNESS_PCT);
-#endif
     return dimmed;
 }
 
 void setGlance(bool active) {
     s_policy.setDimmed(active, esp_timer_get_time());
     if (active) {
-        DisplayHal::setBrightness(GLANCE_BRIGHTNESS_PCT);
+        DisplayHal::setBrightness(s_glanceBrightnessPct);
         UiManager::setGlanceMode(true);
     } else {
         UiManager::setGlanceMode(false);
@@ -107,12 +106,8 @@ void update(bool bleConnected) {
     }
 
     if (step.brightnessChanged) {
-#if KAIROS_HAS_AMOLED_GLANCE
-        DisplayHal::setBrightness(GLANCE_BRIGHTNESS_PCT);
+        DisplayHal::setBrightness(s_glanceBrightnessPct);
         UiManager::setGlanceMode(true);
-#else
-        DisplayHal::setBrightness(step.targetBrightnessPct);
-#endif
     }
 
     if (step.enterDeepSleep) {
@@ -130,19 +125,13 @@ uint16_t getBatteryMillivolts() {
 }
 
 [[noreturn]] void enterDeepSleep() {
-#if KAIROS_HAS_IMU
     ImuBmi270::enterLowPower();
-#endif
-#if KAIROS_HAS_M5PM1
     M5pm1::enableMotionWake();
-#endif
     DisplayHal::enterSleep();
-#if KAIROS_HAS_M5IOE1
     M5ioe1::setVibration(0);
     M5ioe1::digitalWrite(IOE1_PIN_SPK_EN, false);
     M5ioe1::digitalWrite(IOE1_PIN_AU_EN, false);
     M5ioe1::digitalWrite(IOE1_PIN_L3B_EN, false);
-#endif
     BleHidKeyboard::end();
 
     const gpio_num_t wakePin = static_cast<gpio_num_t>(PIN_WAKE_BTN);

@@ -1,6 +1,7 @@
 #include <unity.h>
 
 #include "ble/hid_keymap.h"
+#include "config/app_config.h"
 #include "drivers/button_logic.h"
 #include "drivers/imu_logic.h"
 #include "power/power_state.h"
@@ -619,6 +620,49 @@ void test_power_policy_toggle_glance(void) {
     TEST_ASSERT_TRUE(policy.isDimmed());
 }
 
+void test_app_config_sanitize_and_json_escape(void) {
+    Kairos::AppConfig cfg = Kairos::makeDefaultConfig();
+    TEST_ASSERT_EQUAL_UINT8(10U, cfg.warn1Minutes);
+    TEST_ASSERT_EQUAL_UINT8(5U, cfg.warn2Minutes);
+    TEST_ASSERT_EQUAL_STRING("Anyul Rivas", cfg.aboutName);
+    TEST_ASSERT_EQUAL_STRING("@anyulled", cfg.aboutHandle);
+    TEST_ASSERT_EQUAL_STRING("https://www.linkedin.com/in/anyulled/", cfg.aboutUrl);
+
+    // Clamp out-of-range numeric settings, strip non-ASCII/spaces, and restore empty required fields
+    cfg.language = static_cast<Kairos::Language>(9);
+    cfg.dimTimeoutSec = 2U;        // clamped to 5..300
+    cfg.glanceBrightnessPct = 99U; // clamped to 5..80
+    cfg.sleepTimeoutMin = 0U;      // clamped to 1..120
+    cfg.warn1Minutes = 8U;
+    cfg.warn2Minutes = 12U;        // forced < warn1Minutes -> 7
+    Kairos::copyAsciiTrimmed("   ", cfg.aboutName, sizeof(cfg.aboutName));
+    Kairos::copyAsciiTrimmed("", cfg.aboutUrl, sizeof(cfg.aboutUrl));
+
+    Kairos::sanitizeConfig(cfg);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(Kairos::Language::EN),
+                            static_cast<uint8_t>(cfg.language));
+    TEST_ASSERT_EQUAL_UINT16(5U, cfg.dimTimeoutSec);
+    TEST_ASSERT_EQUAL_UINT8(80U, cfg.glanceBrightnessPct);
+    TEST_ASSERT_EQUAL_UINT16(1U, cfg.sleepTimeoutMin);
+    TEST_ASSERT_EQUAL_UINT8(7U, cfg.warn2Minutes);
+    TEST_ASSERT_EQUAL_STRING("Anyul Rivas", cfg.aboutName);
+    TEST_ASSERT_EQUAL_STRING("https://www.linkedin.com/in/anyulled/", cfg.aboutUrl);
+
+    // dimTimeoutSec = 0 disables auto-dim, and setSleepInhibited blocks deep sleep
+    Kairos::PowerPolicy policy;
+    policy.reset(0, 4000.0f);
+    policy.setTimeouts(0U, 1U);
+    policy.setSleepInhibited(true);
+    const PowerStepResult pRes = policy.evaluate(120000000LL, false);
+    TEST_ASSERT_FALSE(pRes.brightnessChanged);
+    TEST_ASSERT_FALSE(policy.isDimmed());
+    TEST_ASSERT_FALSE(pRes.enterDeepSleep);
+
+    char escaped[64] = {};
+    Kairos::jsonEscape("A\"B\\C\nD", escaped, sizeof(escaped));
+    TEST_ASSERT_EQUAL_STRING("A\\\"B\\\\C\\nD", escaped);
+}
+
 int main(int argc, char **argv) {
     (void)argc;
     (void)argv;
@@ -643,5 +687,6 @@ int main(int argc, char **argv) {
     RUN_TEST(test_i18n_and_glance_datetime_formatting);
     RUN_TEST(test_glance_wake_hold_does_not_repeat_timer);
     RUN_TEST(test_power_policy_toggle_glance);
+    RUN_TEST(test_app_config_sanitize_and_json_escape);
     return UNITY_END();
 }

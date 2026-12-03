@@ -34,6 +34,8 @@ struct UiStrings {
     const char *menuLanguage;
     const char *menuFastChg;
     const char *menuStdChg;
+    const char *menuWifiOff;
+    const char *menuWifiOn;
     const char *menuHoldPowerOff;
     const char *menuPoweringOff;
 
@@ -63,6 +65,8 @@ inline const UiStrings &stringsFor(Language lang) {
             "LANGUAGE",
             "FAST CHG 425mA",
             "STD CHG 185mA",
+            "WIFI CONFIG",
+            "WIFI ON",
             "HOLD 1.5s: POWER OFF",
             "POWERING OFF...",
             "Swipe",
@@ -88,6 +92,8 @@ inline const UiStrings &stringsFor(Language lang) {
             "IDIOMA",
             "CARGA 425mA",
             "CARGA 185mA",
+            "CONFIG WIFI",
+            "WIFI ACTIVO",
             "MANTENER 1.5s: APAGAR",
             "APAGANDO...",
             "Desliza",
@@ -113,6 +119,8 @@ inline const UiStrings &stringsFor(Language lang) {
             "IDIOMA",
             "425mA MAX",
             "185mA ECO",
+            "CONFIG WIFI",
+            "WIFI ACTIU",
             "MANTENIR 1.5s: APAGAR",
             "APAGANT...",
             "Llisca",

@@ -2,6 +2,7 @@
 
 #include "audio/haptic_click.h"
 #include "board_pins.h"
+#include "config/config_store.h"
 
 namespace {
 
@@ -54,6 +55,9 @@ void onMuteClicked(lv_event_t *e) {
     if (!muted) {
         HapticAudio::playClick();
     }
+    Kairos::AppConfig cfg = ConfigStore::get();
+    cfg.audioMuted = muted;
+    ConfigStore::update(cfg);
     UiManager::refreshMuteIcon();
 }
 #endif
