@@ -9,6 +9,10 @@
 #include "audio/haptic_click.h"
 #include "ble/hid_keyboard.h"
 #include "drivers/board_hal.h"
+#if KAIROS_HAS_IMU
+#include "drivers/imu_bmi270.h"
+#include "drivers/imu_logic.h"
+#endif
 #if KAIROS_HAS_M5IOE1
 #include "drivers/m5ioe1.h"
 #endif
@@ -36,6 +40,11 @@ namespace {
 bool s_lastBleConnected = false;
 #if KAIROS_HAS_AMOLED_GLANCE
 bool s_lastGlanceActive = false;
+#endif
+#if KAIROS_HAS_IMU
+Kairos::ImuGestureEngine s_imuEngine;
+constexpr int64_t IMU_POLL_US = 50000LL;
+int64_t s_lastImuPollUs = 0;
 #endif
 constexpr int64_t UI_AUX_REFRESH_US = 250000LL;
 int64_t s_lastAuxRefreshUs = 0;
@@ -76,6 +85,13 @@ void setup() {
     if (!M5ioe1::begin()) {
         Serial.println("[KAIROS] ERROR: M5IOE1 init failed");
     }
+#endif
+#if KAIROS_HAS_IMU
+    if (!ImuBmi270::begin()) {
+        Serial.println("[KAIROS] WARNING: BMI270 IMU init failed");
+    }
+    s_imuEngine.reset(esp_timer_get_time());
+    s_lastImuPollUs = esp_timer_get_time();
 #endif
 #if KAIROS_HAS_RTC
     if (!RtcRx8130::begin()) {
@@ -131,6 +147,23 @@ void loop() {
     PowerManager::update(bleNow);
 
     const int64_t nowUs = esp_timer_get_time();
+#if KAIROS_HAS_IMU
+    if ((nowUs - s_lastImuPollUs) >= IMU_POLL_US && ImuBmi270::isEnabled()) {
+        s_lastImuPollUs = nowUs;
+        float ax = 0.0f;
+        float ay = 0.0f;
+        float az = 0.0f;
+        if (ImuBmi270::readAccelG(ax, ay, az)) {
+            const Kairos::ImuStepResult imuRes =
+                s_imuEngine.update(ax, ay, az, nowUs, PowerManager::isDimmed());
+            if (imuRes.enterGlance) {
+                PowerManager::setGlance(true);
+            } else if (imuRes.exitGlance) {
+                PowerManager::setGlance(false);
+            }
+        }
+    }
+#endif
 #if KAIROS_HAS_AMOLED_GLANCE
     const bool glanceNow = UiManager::isGlanceActive();
     const bool glanceEntered = glanceNow && !s_lastGlanceActive;

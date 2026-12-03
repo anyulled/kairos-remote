@@ -83,6 +83,17 @@ bool toggleGlance() {
     return dimmed;
 }
 
+void setGlance(bool active) {
+    s_policy.setDimmed(active, esp_timer_get_time());
+    if (active) {
+        DisplayHal::setBrightness(GLANCE_BRIGHTNESS_PCT);
+        UiManager::setGlanceMode(true);
+    } else {
+        UiManager::setGlanceMode(false);
+        DisplayHal::setBrightness(FULL_BRIGHTNESS_PCT);
+    }
+}
+
 bool isDimmed() {
     return s_policy.isDimmed();
 }

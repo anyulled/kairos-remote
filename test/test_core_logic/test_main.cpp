@@ -262,39 +262,50 @@ void test_power_policy_dim_restore_and_sleep(void) {
 }
 
 void test_timer_warning_milestones_and_rearm(void) {
-    CountdownEngine timer(180 * 1000ULL); // 3:00
+    CountdownEngine timer(12 * 60000ULL); // 12:00
     int64_t now = 0;
     timer.togglePlayPause(now);
 
-    // At 2:01 remaining -> no warning yet
-    now = 59 * 1000000LL;
+    // At 10:01 remaining -> no warning yet
+    now = 119 * 1000000LL;
     TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::NONE),
                             static_cast<uint8_t>(timer.tickEvent(now)));
 
-    // Cross 2:00 boundary -> WARN_2MIN fires once
-    now = 60 * 1000000LL;
-    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::WARN_2MIN),
+    // Cross 10:00 boundary -> WARN_10MIN fires once
+    now = 120 * 1000000LL;
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::WARN_10MIN),
                             static_cast<uint8_t>(timer.tickEvent(now)));
     TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::NONE),
                             static_cast<uint8_t>(timer.tickEvent(now + 100000LL)));
 
-    // Live +2 min moves remaining to 4:00 and re-arms warnings
+    // Live +2 min moves remaining to 12:00 and re-arms 10m warning
     timer.addMinutes(2, now);
-    now += 120 * 1000000LL; // back at 2:00 remaining
-    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::WARN_2MIN),
+    now += 120 * 1000000LL; // back at 10:00 remaining
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::WARN_10MIN),
                             static_cast<uint8_t>(timer.tickEvent(now)));
 
-    // Cross 1:00 boundary -> WARN_1MIN fires once
-    now += 60 * 1000000LL;
-    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::WARN_1MIN),
+    // Cross 5:00 boundary -> WARN_5MIN fires once
+    now += 300 * 1000000LL;
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::WARN_5MIN),
                             static_cast<uint8_t>(timer.tickEvent(now)));
 
     // Expire at 00:00 -> EXPIRED fires once
-    now += 60 * 1000000LL;
+    now += 300 * 1000000LL;
     TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::EXPIRED),
                             static_cast<uint8_t>(timer.tickEvent(now)));
     TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::NONE),
                             static_cast<uint8_t>(timer.tickEvent(now + 100000LL)));
+
+    // Custom warning thresholds: 4 min & 2 min (0 disables a milestone)
+    timer.setWarningMinutes(4, 2);
+    timer.setRemainingSeconds(5 * 60U);
+    timer.togglePlayPause(now);
+    now += 60 * 1000000LL; // 4:00 left
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::WARN_10MIN),
+                            static_cast<uint8_t>(timer.tickEvent(now)));
+    now += 120 * 1000000LL; // 2:00 left
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::WARN_5MIN),
+                            static_cast<uint8_t>(timer.tickEvent(now)));
 }
 
 void test_clock_and_end_time_formatting(void) {
@@ -359,38 +370,52 @@ void test_imu_gestures_wake_flip_facedown(void) {
     int64_t now = 0;
     imu.reset(now);
 
-    // Baseline upright
+    // Steady face-up must never emit exitGlance or enterGlance
     ImuStepResult r = imu.update(0.0f, 0.0f, 1.0f, now, false);
     TEST_ASSERT_FALSE(r.faceDown);
-    TEST_ASSERT_FALSE(r.flipChanged);
-    TEST_ASSERT_FALSE(r.raiseToWake);
-
-    // Raise-to-wake while dimmed
-    now += 100000LL;
-    r = imu.update(0.30f, 0.25f, 0.90f, now, true);
-    TEST_ASSERT_TRUE(r.raiseToWake);
-
-    // Cooldown suppresses immediate repeat wake
-    now += 200000LL;
+    TEST_ASSERT_FALSE(r.enterGlance);
+    TEST_ASSERT_FALSE(r.exitGlance);
+    now += 500000LL;
     r = imu.update(0.0f, 0.0f, 1.0f, now, true);
-    TEST_ASSERT_FALSE(r.raiseToWake);
-
-    // 180-deg flip sustained 600 ms
-    now = 2000000LL;
-    imu.update(0.0f, -0.70f, 0.70f, now, false);
-    r = imu.update(0.0f, -0.70f, 0.70f, now + 650000LL, false);
-    TEST_ASSERT_TRUE(r.flipChanged);
-    TEST_ASSERT_TRUE(r.targetFlipped);
-
-    // Face-down sustained 400 ms locks, hysteresis unlocks above -0.45g
-    now = 3000000LL;
-    imu.update(0.0f, 0.0f, -0.95f, now, false);
-    r = imu.update(0.0f, 0.0f, -0.95f, now + 450000LL, false);
-    TEST_ASSERT_TRUE(r.faceDown);
-    r = imu.update(0.0f, 0.0f, -0.60f, now + 500000LL, false);
-    TEST_ASSERT_TRUE(r.faceDown);
-    r = imu.update(0.0f, 0.0f, 0.80f, now + 550000LL, false);
     TEST_ASSERT_FALSE(r.faceDown);
+    TEST_ASSERT_FALSE(r.enterGlance);
+    TEST_ASSERT_FALSE(r.exitGlance);
+
+    // Brief tilt (< 350 ms) must not enter Glance
+    now += 100000LL;
+    r = imu.update(0.0f, 0.0f, -0.90f, now, false);
+    TEST_ASSERT_FALSE(r.enterGlance);
+
+    // Sustained face-down (>= 350 ms) emits enterGlance once
+    now += ImuGestureEngine::HOLD_US;
+    r = imu.update(0.0f, 0.0f, -0.90f, now, false);
+    TEST_ASSERT_TRUE(r.enterGlance);
+    TEST_ASSERT_FALSE(r.exitGlance);
+    TEST_ASSERT_TRUE(r.faceDown);
+
+    // Staying face-down or in neutral hysteresis zone does not re-trigger or flap
+    now += 100000LL;
+    r = imu.update(0.0f, 0.0f, -0.90f, now, true);
+    TEST_ASSERT_FALSE(r.enterGlance);
+    TEST_ASSERT_TRUE(r.faceDown);
+    now += 500000LL;
+    r = imu.update(0.0f, 0.0f, -0.20f, now, true);
+    TEST_ASSERT_FALSE(r.exitGlance);
+    TEST_ASSERT_TRUE(r.faceDown);
+
+    // Turning back face-up (> +0.45g sustained 350 ms) emits exitGlance once
+    now += 100000LL;
+    r = imu.update(0.0f, 0.0f, 0.85f, now, true);
+    TEST_ASSERT_FALSE(r.exitGlance);
+    now += ImuGestureEngine::HOLD_US;
+    r = imu.update(0.0f, 0.0f, 0.85f, now, true);
+    TEST_ASSERT_TRUE(r.exitGlance);
+    TEST_ASSERT_FALSE(r.faceDown);
+
+    // Staying face-up does not re-emit exitGlance
+    now += 500000LL;
+    r = imu.update(0.0f, 0.0f, 0.90f, now, false);
+    TEST_ASSERT_FALSE(r.exitGlance);
 }
 
 void test_stopwatch_per_screen_button_mapping(void) {

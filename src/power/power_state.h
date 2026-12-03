@@ -58,6 +58,13 @@ public:
         return m_dimmed;
     }
 
+    bool setDimmed(bool dimmed, int64_t nowUs) {
+        m_lastActivityUs = nowUs;
+        const bool changed = (m_dimmed != dimmed);
+        m_dimmed = dimmed;
+        return changed;
+    }
+
     void recordBatterySample(float rawMv) {
         const float clamped = (rawMv < 0.0f) ? 0.0f : rawMv;
         m_filteredMv = (0.80f * m_filteredMv) + (0.20f * clamped);

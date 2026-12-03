@@ -82,11 +82,11 @@ void timerTickCb(lv_timer_t *timer) {
     const int64_t nowUs = esp_timer_get_time();
     const Kairos::TimerEvent ev = s_engine.tickEvent(nowUs);
     switch (ev) {
-        case Kairos::TimerEvent::WARN_2MIN:
-            HapticAudio::playWarning(1);
-            break;
-        case Kairos::TimerEvent::WARN_1MIN:
+        case Kairos::TimerEvent::WARN_10MIN:
             HapticAudio::playWarning(2);
+            break;
+        case Kairos::TimerEvent::WARN_5MIN:
+            HapticAudio::playWarning(3);
             break;
         case Kairos::TimerEvent::EXPIRED:
             HapticAudio::playAlarm();
@@ -259,6 +259,11 @@ void create(lv_obj_t *parent) {
 
 void setRemainingSeconds(uint32_t seconds) {
     s_engine.setRemainingSeconds(seconds);
+    refreshTimerUi(esp_timer_get_time());
+}
+
+void setWarningMinutes(uint8_t warn1Min, uint8_t warn2Min) {
+    s_engine.setWarningMinutes(warn1Min, warn2Min);
     refreshTimerUi(esp_timer_get_time());
 }
 
