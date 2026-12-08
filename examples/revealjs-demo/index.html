@@ -101,7 +101,7 @@
           <h2>Control de Escenario (Pantalla 2)</h2>
           <ul>
             <li><code>ESC</code> — Vista general (Overview) + <code>ENTER</code> para confirmar</li>
-            <li><code>b</code> — Pantalla negra (Blackout)</li>
+            <li><code>q</code> — Preguntas y respuestas (Q&amp;A)</li>
             <li><code>HOME</code> — Volver a la primera diapositiva</li>
             <li><code>f</code> — Pantalla completa (Fullscreen)</li>
           </ul>
@@ -115,6 +115,10 @@
             <li><code>PLAY / PAUSA</code> y mantenimiento de <code>1.5 s</code> en <code>RESET</code></li>
             <li>Alarma sonora de doble pulso al llegar a <code>00:00</code></li>
           </ul>
+        </section>
+
+        <section id="questions">
+          <h2>Q&amp;A</h2>
         </section>
       </div>
     </div>
@@ -138,6 +142,11 @@
         progress: true
       });
 
+      Reveal.addKeyBinding({ keyCode: 81, key: "Q", description: "Q&A" }, () => {
+        const { h, v } = Reveal.getIndices(document.getElementById("questions"));
+        Reveal.slide(h, v);
+      });
+
       const trackedKeys = [
         { match: (e) => e.key === "ArrowUp",    label: "UP" },
         { match: (e) => e.key === "ArrowDown",  label: "DOWN" },
@@ -145,7 +154,7 @@
         { match: (e) => e.key === "ArrowRight", label: "RIGHT" },
         { match: (e) => e.code === "Space",     label: "SPACE" },
         { match: (e) => e.key === "Escape",     label: "ESC" },
-        { match: (e) => e.key.toLowerCase() === "b", label: "B" },
+        { match: (e) => e.key.toLowerCase() === "q", label: "Q" },
         { match: (e) => e.key === "Home",       label: "HOME" },
         { match: (e) => e.key.toLowerCase() === "f", label: "F" },
         { match: (e) => e.key === "Enter",      label: "ENTER" }

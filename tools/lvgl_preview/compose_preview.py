@@ -147,7 +147,7 @@ def main() -> None:
         compose_strip(
             [
                 (m1, "1. Radial Nav", "4 arcs + NEXT + BtnA/BtnB"),
-                (m2, "2. Stage Control", "Overview · Black · Home · Full"),
+                (m2, "2. Stage Control", "Overview · Q&A · Home · Full"),
                 (m3, "3. Timer + RTC", "Ring · -/+ · +1m · Overtime"),
                 (m4, "4. Menu & Wi-Fi", "EN/ES/CA · Chg · Wi-Fi Config"),
                 (m5, "5. About Me", "Kairos Remote v1.1.0 · QR"),

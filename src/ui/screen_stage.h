@@ -4,7 +4,7 @@
 #include <lvgl.h>
 
 /**
- * Screen 2: Stage Control Quadrant View (Overview, Black, Home, Fullscreen, OK).
+ * Screen 2: Stage Control Quadrant View (Overview, Q&A, Home, Fullscreen, OK).
  */
 namespace ScreenStage {
 

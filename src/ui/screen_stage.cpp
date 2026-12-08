@@ -9,7 +9,7 @@ namespace {
 
 enum class StageAction : uint8_t {
     ESC_OVERVIEW = 0,
-    BLACK_SCREEN,
+    QUESTIONS,
     HOME_START,
     FULLSCREEN,
     ENTER_CONFIRM,
@@ -31,7 +31,7 @@ constexpr lv_coord_t STAGE_ENTER_OUTLINE = 6;
 
 constexpr QuadrantSpec kQuadrants[] = {
     {StageAction::ESC_OVERVIEW, LV_ALIGN_TOP_LEFT,     26,  24, 0x1C3F60, 0x2563EB},
-    {StageAction::BLACK_SCREEN, LV_ALIGN_TOP_RIGHT,   -26,  24, 0x000000, 0x1E293B},
+    {StageAction::QUESTIONS, LV_ALIGN_TOP_RIGHT,   -26,  24, 0x000000, 0x1E293B},
     {StageAction::HOME_START,   LV_ALIGN_BOTTOM_LEFT,  26, -24, 0x2D572C, 0x16A34A},
     {StageAction::FULLSCREEN,   LV_ALIGN_BOTTOM_RIGHT,-26, -24, 0x16535E, 0x0891B2},
 };
@@ -45,8 +45,8 @@ void dispatchStageAction(StageAction action) {
         case StageAction::ESC_OVERVIEW:
             BleHidKeyboard::sendKey(KEY_ESC);
             break;
-        case StageAction::BLACK_SCREEN:
-            BleHidKeyboard::sendChar('b');
+        case StageAction::QUESTIONS:
+            BleHidKeyboard::sendChar('q');
             break;
         case StageAction::HOME_START:
             BleHidKeyboard::sendKey(KEY_HOME);
@@ -148,7 +148,7 @@ void refreshLanguage() {
     const Kairos::UiStrings &str = I18n::strings();
     const char *quadTexts[4] = {
         str.stageOverview,
-        str.stageBlack,
+        str.stageQuestions,
         str.stageHome,
         str.stageFullscreen,
     };

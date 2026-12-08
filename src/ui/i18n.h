@@ -21,7 +21,7 @@ struct UiStrings {
     const char *navCenter;
 
     const char *stageOverview;
-    const char *stageBlack;
+    const char *stageQuestions;
     const char *stageHome;
     const char *stageFullscreen;
     const char *stageOk;
@@ -51,7 +51,7 @@ inline const UiStrings &stringsFor(Language lang) {
             "RIGHT",
             "NEXT",
             "OVERVIEW",
-            "BLACK",
+            "Q",
             "HOME",
             "FULL\nSCREEN",
             "OK",
@@ -75,7 +75,7 @@ inline const UiStrings &stringsFor(Language lang) {
             "DER",
             "AVANCE",
             "VISTA\nGENERAL",
-            "NEGRO",
+            "Q",
             "INICIO",
             "PANTALLA\nCOMPLETA",
             "OK",
@@ -99,7 +99,7 @@ inline const UiStrings &stringsFor(Language lang) {
             "DRETA",
             "ENDAVANT",
             "VISTA\nGENERAL",
-            "NEGRE",
+            "Q",
             "INICI",
             "PANTALLA\nCOMPLETA",
             "OK",

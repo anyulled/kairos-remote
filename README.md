@@ -22,7 +22,7 @@ Instead of a conventional two-button clicker, Kairos-remote pairs as a driverles
 - **80 MHz QSPI Async DMA + Hardware TE VSync**: Internal DMA SRAM double-buffering synchronized to `PIN_LCD_TE` (`GPIO 38`) for tear-free 60 FPS LVGL 8.4 rendering on the `CO5300` AMOLED panel.
 - **Swipeable LVGL 8.4 Views (`lv_tileview`)** (`EN` default / `ES` / `CA` persisted in NVS):
   1. **Radial Navigation**: 4 outer 90° arcs (`UP/DOWN/LEFT/RIGHT`, localized) + a large central `NEXT` / `AVANCE` / `ENDAVANT` button.
-  2. **Stage Control**: 4 high-contrast corner quadrants (`Overview`, `Black`, `Home`, `Fullscreen`, localized without keyboard key hints) + a central `OK` confirmation button.
+  2. **Stage Control**: 4 high-contrast corner quadrants (`Overview`, `Q` for Q&A, `Home`, `Fullscreen`, localized without keyboard key hints) + a central `OK` confirmation button.
   3. **Stage Countdown Timer (`01:00` – `120:00` + Overtime)**: Driven by `esp_timer_get_time()`, state-driven icon UI (`READY` / `RUNNING` / `PAUSED` / `OVERTIME`) with a 280° progress ring, `−`/`+` talk-length tuning (hold to repeat), live `+1` min extend chip, `1.5 s` hold-to-reset (with fill ring) back to the talk length, `RX8130CE` wall clock & projected end time, amber warning (`< 5 min` / configurable), and red overtime count-up (`+MM:SS`) + alarm at `00:00`.
   4. **Menu, Wi-Fi Config & Power**: Persistent **3-way `EN / ES / CA` language switch**, live battery telemetry (`mV` + `USB/BAT`), **`FAST CHG 425mA / STD CHG 185mA`** toggle, **`WIFI CONFIG`** captive portal toggle, and `HOLD 1.5s: POWER OFF`.
   5. **About Me (`ScreenAbout`)**: Displays **`Kairos Remote v1.1.0`** (automatically stamped from `VERSION` / release tag), scannable QR code (`lv_qrcode`, defaults to `https://www.linkedin.com/in/anyulled/`), speaker name (`Anyul Rivas`), and handle (`@anyulled`) — all customizable from the Phone Web Configurator.
@@ -40,13 +40,13 @@ Instead of a conventional two-button clicker, Kairos-remote pairs as a driverles
   - **Double-click** triggers hardware **Power Off**; **2 s hold** enters USB download/bootloader mode.
 - **Phone Web Configurator over Wi-Fi (`WebConfig`)**:
   - Tap **`WIFI CONFIG`** on Menu (Screen 4) to spin up SoftAP **`Kairos-Setup`** (Password: **`kairos1234`**, Captive Portal at **`http://192.168.4.1/`**).
-  - Configure **every setting** from your phone: **1-tap RTC clock sync from phone time**, Language, Mute Speaker, Vibration Haptics, Fast Charge, IMU Face-Down/Up Glance, Auto-Glance timeout, Glance brightness, Deep Sleep timeout, Haptic warning minutes, About QR profile (Name, Handle, URL), Factory Reset, and Watch Reboot.
+  - Configure **every setting** from your phone: **automatic RTC sync from phone time when the portal opens**, Language, Mute Speaker, Vibration Haptics, Fast Charge, IMU Face-Down/Up Glance, Auto-Glance timeout, Glance brightness, Deep Sleep timeout, Haptic warning minutes, About QR profile (Name, Handle, URL), Factory Reset, and Watch Reboot.
 - **Context-Aware Physical Side Buttons (`BtnA` / `BtnB`)**: Per-screen short/long/repeat mapping (holding `BtnA + BtnB` for `600 ms` returns to Screen 1 from any screen, including Glance; waking from Glance with `LONG_B` suppresses timer auto-repeat until `BtnB` is released):
 
 | Screen | Short `BtnA` (Left) | Short `BtnB` (Right) | Long `BtnA` (`600 ms`) | Long `BtnB` (`600 ms`) |
 | :--- | :--- | :--- | :--- | :--- |
 | **1 · Navigation** | Previous slide (`LEFT`) | Next slide (`SPACE`) | Return to Screen 1 | Timer Play / Pause |
-| **2 · Stage** | Overview (`ESC`) | Blackout (`b`) | First slide (`HOME`) | Confirm (`ENTER`) |
+| **2 · Stage** | Overview (`ESC`) | Q&A (`q`) | First slide (`HOME`) | Confirm (`ENTER`) |
 | **3 · Timer** | `−1 min` *(when Ready)* | `+1 min` *(all states)* | Reset to talk length *(Paused)* / `−1 min` repeat *(Ready)* | Timer Primary (`▶` / `❚❚` / `■`) |
 | **4 · Menu / Device** | — | — | Return to Screen 1 | — |
 | **5 · About Me** | — | — | Return to Screen 1 | — |
@@ -142,7 +142,7 @@ Definido de forma centralizada en [`include/board_pins.h`](include/board_pins.h)
 | **PMIC & Expansor I/O** | `M5PM1` / `M5IOE1` | `0x6E` (`IRQ GPIO 12`) / `0x4F` | Botón rojo Glance, carga 185/425 mA, resets (`IO4/5`), motor (`IO9`) |
 | **IMU 6 Ejes (`BMI270`)** | Acelerómetro + Giroscopio | `0x68` (I2C interno) | Boca abajo activa Stage Glance; boca arriba despierta |
 | **Audio (`ES8311` + `AW8737A`)** | `MCLK` / `BCLK` / `WS` / `DOUT` | `GPIO 18` / `17` / `15` / `21` | Altavoz integrado (`I2S0` + amplificador `IO10`) |
-| **RTC Hardware (`RX8130CE`)** | Reloj + Calendario | `0x32` (I2C interno) | Fecha/hora real (autoinicializado en compilación + sync desde móvil) |
+| **RTC Hardware (`RX8130CE`)** | Reloj + Calendario | `0x32` (I2C interno) | Fecha/hora real (sincronizado al abrir el portal desde el móvil) |
 | **Botones Físicos** | `BtnB` / `BtnA` / `BOOT` / Rojo | `GPIO 1` / `GPIO 2` / `GPIO 0` / `M5PM1` | `BtnA` despierta de *Deep Sleep* (`ext0`); botón rojo alterna Glance |
 
 ---
@@ -190,7 +190,7 @@ kairos-remote/
 ### Pantallas, Háptica y Sensores
 
 1. **Pantalla 1 — Navegación Principal**: 4 arcos exteriores 90° (`EN/ES/CA`) + botón central `NEXT` / `AVANCE` / `ENDAVANT`.
-2. **Pantalla 2 — Control de Escenario (`reveal.js`)**: *Overview*, *Black*, *Home*, *Fullscreen* y *OK* (localizados).
+2. **Pantalla 2 — Control de Escenario (`reveal.js`)**: *Overview*, *Q* (Q&A), *Home*, *Fullscreen* y *OK* (localizados).
 3. **Pantalla 3 — Cronómetro (`01:00` – `120:00` + Overtime)**:
    - Interfaz por estados con iconos y anillo de progreso: **`−` / `+`** (mantener para repetir) para ajustar la duración en *Ready*, botón principal **`▶` / `❚❚` / `■`**, chip **`+1`** en vivo, mantener **`↺`** (**1.5 s**, con anillo de llenado) en *Paused* para volver a la duración configurada, y cuenta progresiva en rojo (**`+MM:SS`**) al superar **`00:00`**.
    - **Patrones hápticos por vibración**: **2 pulsos cortos** al quedar **10 minutos**, **3 pulsos cortos** al quedar **5 minutos** (cifras y anillo en ámbar) y **1 pulso largo** + alarma sonora al llegar a **`00:00`**.

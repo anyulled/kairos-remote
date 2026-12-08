@@ -22,6 +22,7 @@ enum class StopwatchCommand : uint8_t {
     SLIDE_NEXT,
     STAGE_OVERVIEW,
     STAGE_BLACKOUT,
+    STAGE_QUESTIONS,
     STAGE_HOME,
     STAGE_ENTER,
     TIMER_PLAY_PAUSE,
@@ -82,7 +83,7 @@ inline StopwatchCommand resolveStopwatchCommand(
                 case ButtonAction::SHORT_A:
                     return StopwatchCommand::STAGE_OVERVIEW;
                 case ButtonAction::SHORT_B:
-                    return StopwatchCommand::STAGE_BLACKOUT;
+                    return StopwatchCommand::STAGE_QUESTIONS;
                 case ButtonAction::LONG_A:
                     return StopwatchCommand::STAGE_HOME;
                 case ButtonAction::LONG_B:

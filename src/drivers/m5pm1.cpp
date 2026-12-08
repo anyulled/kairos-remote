@@ -28,6 +28,9 @@ constexpr uint8_t REG_BTN_CFG_1 = 0x49;
 
 constexpr uint8_t PWR_CFG_ENABLE_MASK = 0x17; // CHG_EN | DCDC_EN | LDO_EN | LED_EN
 constexpr uint8_t PWR_CFG_BOOST_EN = (1U << 3);
+constexpr uint8_t GPIO1_MODE_BIT = (1U << 1);
+constexpr uint8_t GPIO1_FUNC_MASK = (3U << 2);
+constexpr uint8_t GPIO1_FUNC_IRQ = (1U << 2);
 constexpr uint8_t BTN_CFG1_SINGLE_RST_DIS = (1U << 0);
 constexpr uint8_t IRQ_BTN_SINGLE_CLICK = (1U << 0);
 constexpr uint8_t SYS_CMD_SHUTDOWN = 0xA1;
@@ -114,10 +117,14 @@ bool begin() {
     updateBits(REG_GPIO_MODE, 0x00, 0x08U);
     s_fastCharge = false;
 
-    // Disable red button single-click hardware reset so software can bind it to Glance toggle.
-    updateBits(REG_BTN_CFG_1, BTN_CFG1_SINGLE_RST_DIS, 0x00U);
-    updateBits(REG_IRQ_MASK3, 0x00U, IRQ_BTN_SINGLE_CLICK);
-    writeReg(REG_IRQ_STATUS3, 0x00U);
+    // PYG1 drives the C152 IRQ line. Without an IRQ GPIO, the PMIC clears its click flags.
+    if (!updateBits(REG_GPIO_MODE, 0x00U, GPIO1_MODE_BIT) ||
+        !updateBits(REG_GPIO_FUNC0, GPIO1_FUNC_IRQ, GPIO1_FUNC_MASK) ||
+        !updateBits(REG_BTN_CFG_1, BTN_CFG1_SINGLE_RST_DIS, 0x00U) ||
+        !updateBits(REG_IRQ_MASK3, 0x00U, IRQ_BTN_SINGLE_CLICK) ||
+        !writeReg(REG_IRQ_STATUS3, static_cast<uint8_t>(~IRQ_BTN_SINGLE_CLICK))) {
+        Serial.println("[PMIC] Red button IRQ setup failed");
+    }
 
     s_ready = true;
     Serial.printf("[PMIC] M5PM1 ready (id=0x%02X model=0x%02X)\n", devId[0], devId[1]);
@@ -193,8 +200,7 @@ bool consumeSingleClick() {
         return false;
     }
     // M5PM1 IRQ status registers use write-0-to-clear; clear only bit 0.
-    writeReg(REG_IRQ_STATUS3, static_cast<uint8_t>(~IRQ_BTN_SINGLE_CLICK));
-    return true;
+    return writeReg(REG_IRQ_STATUS3, static_cast<uint8_t>(~IRQ_BTN_SINGLE_CLICK));
 }
 
 bool powerOff() {

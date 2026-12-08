@@ -180,7 +180,7 @@ async function saveCfg(e){
   const r = await fetch('/api/config', {method:'POST', body});
   if(r.ok){ toast('Saved to watch'); await loadStatus(); } else { toast('Save failed'); }
 }
-async function syncTime(){
+async function syncTime(showToast = true){
   const now = new Date();
   const body = new URLSearchParams({
     year: String(now.getFullYear()),
@@ -190,8 +190,14 @@ async function syncTime(){
     minute: String(now.getMinutes()),
     second: String(now.getSeconds())
   });
-  const r = await fetch('/api/time', {method:'POST', body});
-  if(r.ok){ toast('RTC synced to phone time'); await loadStatus(); } else { toast('RTC sync failed'); }
+  try {
+    const r = await fetch('/api/time', {method:'POST', body});
+    if(!r.ok) throw new Error('RTC write failed');
+    if(showToast) toast('RTC synced to phone time');
+  } catch {
+    toast('RTC sync failed');
+  }
+  await loadStatus();
 }
 async function resetCfg(){
   if(!confirm('Reset all settings to defaults?')) return;
@@ -203,7 +209,7 @@ async function rebootDev(){
   await fetch('/api/reboot', {method:'POST'});
   toast('Rebooting watch...');
 }
-loadStatus();
+syncTime(false).catch(() => toast('Could not load watch status'));
 </script>
 </body>
 </html>)rawliteral";

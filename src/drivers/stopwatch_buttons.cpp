@@ -102,6 +102,10 @@ void update() {
             HapticAudio::playStageClick();
             BleHidKeyboard::sendChar('b');
             break;
+        case Kairos::StopwatchCommand::STAGE_QUESTIONS:
+            HapticAudio::playStageClick();
+            BleHidKeyboard::sendChar('q');
+            break;
         case Kairos::StopwatchCommand::STAGE_HOME:
             HapticAudio::playStageClick();
             BleHidKeyboard::sendKey(KEY_HOME);

@@ -133,6 +133,10 @@ void test_hid_ascii_keymap(void) {
     TEST_ASSERT_EQUAL_HEX8(HID_MOD_NONE, mod);
     TEST_ASSERT_EQUAL_HEX8(0x05, code);
 
+    TEST_ASSERT_TRUE(asciiToHidKey('q', mod, code));
+    TEST_ASSERT_EQUAL_HEX8(HID_MOD_NONE, mod);
+    TEST_ASSERT_EQUAL_HEX8(0x14, code);
+
     TEST_ASSERT_TRUE(asciiToHidKey('f', mod, code));
     TEST_ASSERT_EQUAL_HEX8(HID_MOD_NONE, mod);
     TEST_ASSERT_EQUAL_HEX8(0x09, code);
@@ -499,7 +503,7 @@ void test_stopwatch_per_screen_button_mapping(void) {
     // Tile 1: Stage
     TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::STAGE_OVERVIEW),
                             static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::SHORT_A, 1, false)));
-    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::STAGE_BLACKOUT),
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::STAGE_QUESTIONS),
                             static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::SHORT_B, 1, false)));
     TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::STAGE_HOME),
                             static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::LONG_A, 1, false)));
@@ -588,7 +592,7 @@ void test_i18n_and_glance_datetime_formatting(void) {
     TEST_ASSERT_EQUAL_STRING("Dj 3 Des, 17:22", buf);
 
     TEST_ASSERT_EQUAL_STRING("OVERVIEW", Kairos::stringsFor(Language::EN).stageOverview);
-    TEST_ASSERT_EQUAL_STRING("NEGRO", Kairos::stringsFor(Language::ES).stageBlack);
+    TEST_ASSERT_EQUAL_STRING("Q", Kairos::stringsFor(Language::ES).stageQuestions);
     TEST_ASSERT_EQUAL_STRING("ENDAVANT", Kairos::stringsFor(Language::CA).navCenter);
 }
 

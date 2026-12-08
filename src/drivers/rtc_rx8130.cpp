@@ -4,7 +4,6 @@
 
 #include <Arduino.h>
 #include <Wire.h>
-#include <string.h>
 
 #include "board_pins.h"
 #include "ui/i18n.h"
@@ -13,9 +12,12 @@ namespace {
 
 constexpr uint8_t REG_SEC = 0x10;
 constexpr uint8_t REG_EXT = 0x1C;
+constexpr uint8_t REG_FLAG = 0x1D;
 constexpr uint8_t REG_CTL0 = 0x1E;
 constexpr uint8_t REG_CTL1 = 0x1F;
 constexpr uint8_t REG_USR0 = 0x30;
+
+constexpr uint8_t FLAG_VLF = (1U << 1);
 
 bool s_ready = false;
 
@@ -64,47 +66,6 @@ uint8_t decToBcd(uint8_t val) {
     return static_cast<uint8_t>(((val / 10U) << 4) | (val % 10U));
 }
 
-uint8_t parseTwoDigits(const char *p) {
-    const uint8_t tens = (p[0] >= '0' && p[0] <= '9') ? static_cast<uint8_t>(p[0] - '0') : 0U;
-    const uint8_t ones = (p[1] >= '0' && p[1] <= '9') ? static_cast<uint8_t>(p[1] - '0') : 0U;
-    return static_cast<uint8_t>(tens * 10U + ones);
-}
-
-RtcRx8130::RtcDateTime parseCompileDateTime() {
-    RtcRx8130::RtcDateTime dt = {2026, 1, 1, 4, 0, 0, 0};
-    const char *d = __DATE__; // "Mmm dd yyyy"
-    const char *t = __TIME__; // "hh:mm:ss"
-
-    static constexpr const char *kMonths[12] = {
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    };
-    for (uint8_t m = 0; m < 12U; ++m) {
-        if (strncmp(d, kMonths[m], 3) == 0) {
-            dt.month = static_cast<uint8_t>(m + 1U);
-            break;
-        }
-    }
-    dt.day = parseTwoDigits(d + 4);
-    const uint16_t century = parseTwoDigits(d + 7);
-    const uint16_t yr = parseTwoDigits(d + 9);
-    dt.year = static_cast<uint16_t>(century * 100U + yr);
-    dt.hour = parseTwoDigits(t);
-    dt.minute = parseTwoDigits(t + 3);
-    dt.second = parseTwoDigits(t + 6);
-    dt.weekday = Kairos::weekdayFromDate(dt.year, dt.month, dt.day);
-    return dt;
-}
-
-uint64_t packDateTime(const RtcRx8130::RtcDateTime &dt) {
-    return (static_cast<uint64_t>(dt.year) * 10000000000ULL) +
-           (static_cast<uint64_t>(dt.month) * 100000000ULL) +
-           (static_cast<uint64_t>(dt.day) * 1000000ULL) +
-           (static_cast<uint64_t>(dt.hour) * 10000ULL) +
-           (static_cast<uint64_t>(dt.minute) * 100ULL) +
-           static_cast<uint64_t>(dt.second);
-}
-
 } // namespace
 
 namespace RtcRx8130 {
@@ -125,18 +86,13 @@ bool begin() {
     }
 
     s_ready = true;
-    const RtcDateTime buildDt = parseCompileDateTime();
     RtcDateTime cur = {};
-    if (!getDateTime(cur) || packDateTime(cur) < packDateTime(buildDt)) {
-        if (setDateTime(buildDt)) {
-            Serial.printf("[RTC] RX8130CE seeded (%04u-%02u-%02u %02u:%02u:%02u)\n",
-                          buildDt.year, buildDt.month, buildDt.day,
-                          buildDt.hour, buildDt.minute, buildDt.second);
-        }
-    } else {
+    if (getDateTime(cur)) {
         Serial.printf("[RTC] RX8130CE ready (%04u-%02u-%02u %02u:%02u:%02u)\n",
                       cur.year, cur.month, cur.day,
                       cur.hour, cur.minute, cur.second);
+    } else {
+        Serial.println("[RTC] RX8130CE needs phone time sync");
     }
     return true;
 }
@@ -147,6 +103,10 @@ bool isAvailable() {
 
 bool getDateTime(RtcDateTime &dt) {
     if (!s_ready) {
+        return false;
+    }
+    uint8_t flags = 0;
+    if (!readRegs(REG_FLAG, &flags, 1) || (flags & FLAG_VLF) != 0U) {
         return false;
     }
     uint8_t raw[7] = {};
@@ -200,7 +160,15 @@ bool setDateTime(const RtcDateTime &dt) {
         decToBcd(dt.month),
         decToBcd(static_cast<uint8_t>(dt.year - 2000U)),
     };
-    return writeRegs(REG_SEC, buf, sizeof(buf));
+    if (!writeRegs(REG_SEC, buf, sizeof(buf))) {
+        return false;
+    }
+    uint8_t flags = 0;
+    if (!readRegs(REG_FLAG, &flags, 1)) {
+        return false;
+    }
+    return (flags & FLAG_VLF) == 0U ||
+           writeReg(REG_FLAG, static_cast<uint8_t>(flags & ~FLAG_VLF));
 }
 
 bool getTime(uint8_t &hour, uint8_t &minute, uint8_t &second) {
@@ -217,7 +185,7 @@ bool getTime(uint8_t &hour, uint8_t &minute, uint8_t &second) {
 bool setTime(uint8_t hour, uint8_t minute, uint8_t second) {
     RtcDateTime dt = {};
     if (!getDateTime(dt)) {
-        dt = parseCompileDateTime();
+        return false;
     }
     dt.hour = hour;
     dt.minute = minute;
