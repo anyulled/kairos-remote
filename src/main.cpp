@@ -171,7 +171,7 @@ void loop() {
     if (glanceEntered || (nowUs - s_lastAuxRefreshUs) >= UI_AUX_REFRESH_US) {
         s_lastAuxRefreshUs = nowUs;
         if (glanceNow) {
-            char timerBuf[8] = {};
+            char timerBuf[12] = {};
             char dateTimeBuf[32] = "";
             ScreenTimer::getFormattedRemaining(timerBuf, sizeof(timerBuf));
             RtcRx8130::RtcDateTime dt = {};

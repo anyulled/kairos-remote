@@ -24,11 +24,10 @@ enum class StopwatchCommand : uint8_t {
     STAGE_BLACKOUT,
     STAGE_HOME,
     STAGE_ENTER,
-    TIMER_STOP_RESET,
     TIMER_PLAY_PAUSE,
-    TIMER_SUB_5M,
-    TIMER_ADD_5M,
-    TIMER_ADD_10M,
+    TIMER_SUB_1M,
+    TIMER_ADD_1M,
+    TIMER_LEFT_HOLD,
     GO_HOME_TILE,
     WAKE_FULL_UI,
 };
@@ -98,15 +97,15 @@ inline StopwatchCommand resolveStopwatchCommand(
         case 2: // Timer
             switch (action) {
                 case ButtonAction::SHORT_A:
-                    return StopwatchCommand::TIMER_STOP_RESET;
-                case ButtonAction::LONG_A:
                 case ButtonAction::REPEAT_A:
-                    return StopwatchCommand::TIMER_SUB_5M;
+                    return StopwatchCommand::TIMER_SUB_1M;
+                case ButtonAction::LONG_A:
+                    return StopwatchCommand::TIMER_LEFT_HOLD;
                 case ButtonAction::SHORT_B:
-                    return StopwatchCommand::TIMER_ADD_5M;
+                    return StopwatchCommand::TIMER_ADD_1M;
                 case ButtonAction::LONG_B:
+                    return StopwatchCommand::TIMER_PLAY_PAUSE;
                 case ButtonAction::REPEAT_B:
-                    return StopwatchCommand::TIMER_ADD_10M;
                 case ButtonAction::COMBO_AB:
                 case ButtonAction::NONE:
                     return StopwatchCommand::NONE;

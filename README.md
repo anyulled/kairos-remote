@@ -23,9 +23,9 @@ Instead of a conventional two-button clicker, Kairos-remote pairs as a driverles
 - **Swipeable LVGL 8.4 Views (`lv_tileview`)** (`EN` default / `ES` / `CA` persisted in NVS):
   1. **Radial Navigation**: 4 outer 90° arcs (`UP/DOWN/LEFT/RIGHT`, localized) + a large central `NEXT` / `AVANCE` / `ENDAVANT` button.
   2. **Stage Control**: 4 high-contrast corner quadrants (`Overview`, `Black`, `Home`, `Fullscreen`, localized without keyboard key hints) + a central `OK` confirmation button.
-  3. **Stage Countdown Timer (`00:00` – `120:00`)**: Driven by `esp_timer_get_time()`, live `+1m`/`+2m`/`+5m` buttons, `PLAY/PAUSE`, `1.5s` hold-to-reset, `RX8130CE` wall clock & projected end time, amber warning (`< 5 min` / configurable), and blinking red alert + alarm at `00:00`.
+  3. **Stage Countdown Timer (`01:00` – `120:00` + Overtime)**: Driven by `esp_timer_get_time()`, state-driven icon UI (`READY` / `RUNNING` / `PAUSED` / `OVERTIME`) with a 280° progress ring, `−`/`+` talk-length tuning (hold to repeat), live `+1` min extend chip, `1.5 s` hold-to-reset (with fill ring) back to the talk length, `RX8130CE` wall clock & projected end time, amber warning (`< 5 min` / configurable), and red overtime count-up (`+MM:SS`) + alarm at `00:00`.
   4. **Menu, Wi-Fi Config & Power**: Persistent **3-way `EN / ES / CA` language switch**, live battery telemetry (`mV` + `USB/BAT`), **`FAST CHG 425mA / STD CHG 185mA`** toggle, **`WIFI CONFIG`** captive portal toggle, and `HOLD 1.5s: POWER OFF`.
-  5. **About Me (`ScreenAbout`)**: Displays **`Kairos Remote v1.0.0`** (automatically stamped from `VERSION` / release tag), scannable QR code (`lv_qrcode`, defaults to `https://www.linkedin.com/in/anyulled/`), speaker name (`Anyul Rivas`), and handle (`@anyulled`) — all customizable from the Phone Web Configurator.
+  5. **About Me (`ScreenAbout`)**: Displays **`Kairos Remote v1.1.0`** (automatically stamped from `VERSION` / release tag), scannable QR code (`lv_qrcode`, defaults to `https://www.linkedin.com/in/anyulled/`), speaker name (`Anyul Rivas`), and handle (`@anyulled`) — all customizable from the Phone Web Configurator.
 - **Silent Linear Haptic Patterns & Audio (`M5IOE1 IO9` + `ES8311` / `AW8737A`)**:
   - Tactile clicks on navigation, stage shortcuts, and side buttons (top-bar Mute silences speaker while keeping vibration active).
   - **10 minutes left**: **2 short haptic pulses**.
@@ -47,7 +47,7 @@ Instead of a conventional two-button clicker, Kairos-remote pairs as a driverles
 | :--- | :--- | :--- | :--- | :--- |
 | **1 · Navigation** | Previous slide (`LEFT`) | Next slide (`SPACE`) | Return to Screen 1 | Timer Play / Pause |
 | **2 · Stage** | Overview (`ESC`) | Blackout (`b`) | First slide (`HOME`) | Confirm (`ENTER`) |
-| **3 · Timer** | Stop & reset (`00:00`) | `+5 min` | `-5 min` *(repeats every 400 ms)* | `+10 min` *(repeats up to 120m)* |
+| **3 · Timer** | `−1 min` *(when Ready)* | `+1 min` *(all states)* | Reset to talk length *(Paused)* / `−1 min` repeat *(Ready)* | Timer Primary (`▶` / `❚❚` / `■`) |
 | **4 · Menu / Device** | — | — | Return to Screen 1 | — |
 | **5 · About Me** | — | — | Return to Screen 1 | — |
 | **Stage Glance** *(dimmed)* | Previous slide (`LEFT`) | Next slide (`SPACE`) | Blackout (`b`) | Wake full UI |
@@ -55,6 +55,8 @@ Instead of a conventional two-button clicker, Kairos-remote pairs as a driverles
 #### Rendered M5Stack StopWatch C152 Screens (LVGL 8.4)
 
 ![M5Stack C152 LVGL Screens](docs/assets/screens_preview_c152.png)
+
+![Stage Timer States](docs/assets/timer_states_preview.png)
 
 > [!CAUTION]
 > **M5Stack C152 Hardware v1.0 Silkscreen Erratum:** On early C152 batches, pin 14 of the rear 2.54 mm expansion bus is mislabeled `BAT` on the sticker — it is actually `5V IN`. Never connect a lithium battery directly to that pin on v1.0 hardware. Also note that the C152 PCB does **not** populate an onboard NFC IC (I2C `0x50` belongs to the sibling PaperMono C153); external Port.A/rear expansion support is tracked in [GitHub Issue #20](https://github.com/anyulled/kairos-remote/issues/20).
@@ -64,7 +66,7 @@ Instead of a conventional two-button clicker, Kairos-remote pairs as a driverles
 Pre-built merged and individual `.bin` firmware artifacts are automatically tagged and published on every merge to `main` via [`.github/workflows/release.yml`](.github/workflows/release.yml).
 
 ```bash
-# Run host unit tests (21 tests: radial hitboxes, LiPo curve, timer, clock, i18n, buttons, repeat, IMU, config, power)
+# Run host unit tests (23 tests: radial hitboxes, LiPo curve, timer states, clock, i18n, buttons, repeat, IMU, config, power)
 pio test -e native
 
 # Run static analysis (cppcheck)
@@ -189,16 +191,16 @@ kairos-remote/
 
 1. **Pantalla 1 — Navegación Principal**: 4 arcos exteriores 90° (`EN/ES/CA`) + botón central `NEXT` / `AVANCE` / `ENDAVANT`.
 2. **Pantalla 2 — Control de Escenario (`reveal.js`)**: *Overview*, *Black*, *Home*, *Fullscreen* y *OK* (localizados).
-3. **Pantalla 3 — Cronómetro (`00:00` – `120:00`)**:
-   - `+1m` / `+2m` / `+5m`, `PLAY/PAUSE`, pulsación corta `STOP/RESET` para pausar y mantener **1.5 s** para reiniciar a `00:00`.
-   - **Patrones hápticos por vibración**: **2 pulsos cortos** al quedar **10 minutos**, **3 pulsos cortos** al quedar **5 minutos** (cifras en ámbar) y **1 pulso largo** + alarma sonora al llegar a **`00:00`**.
+3. **Pantalla 3 — Cronómetro (`01:00` – `120:00` + Overtime)**:
+   - Interfaz por estados con iconos y anillo de progreso: **`−` / `+`** (mantener para repetir) para ajustar la duración en *Ready*, botón principal **`▶` / `❚❚` / `■`**, chip **`+1`** en vivo, mantener **`↺`** (**1.5 s**, con anillo de llenado) en *Paused* para volver a la duración configurada, y cuenta progresiva en rojo (**`+MM:SS`**) al superar **`00:00`**.
+   - **Patrones hápticos por vibración**: **2 pulsos cortos** al quedar **10 minutos**, **3 pulsos cortos** al quedar **5 minutos** (cifras y anillo en ámbar) y **1 pulso largo** + alarma sonora al llegar a **`00:00`**.
 4. **Pantalla 4 — Menú, Wi-Fi y Energía**:
    - Selector de idioma **`EN` / `ES` / `CA`**.
    - Carga rápida **`FAST CHG 425mA / STD CHG 185mA`**.
    - **`WIFI CONFIG`**: Abre el punto de acceso **`Kairos-Setup`** (contraseña **`kairos1234`**, URL **`http://192.168.4.1/`**) para ajustar desde el móvil idioma, audio, vibración, IMU, tiempos de Glance/Deep Sleep, minutos de alerta, perfil QR (nombre, handle y enlace) y **sincronizar el reloj RTC con la hora del teléfono**.
    - **`HOLD 1.5s: POWER OFF`**: Apagado limpio desde la pantalla.
 5. **Pantalla 5 — Sobre mí (QR)**:
-   - Muestra **`Kairos Remote v1.0.0`**, código QR nativo (`lv_qrcode`) al perfil configurado (`https://www.linkedin.com/in/anyulled/` por defecto), **`Anyul Rivas`** y **`@anyulled`**.
+   - Muestra **`Kairos Remote v1.1.0`**, código QR nativo (`lv_qrcode`) al perfil configurado (`https://www.linkedin.com/in/anyulled/` por defecto), **`Anyul Rivas`** y **`@anyulled`**.
 
 ### Control del Modo Stage Glance
 - **Botón rojo superior**: Pulsación corta **activa o desactiva Stage Glance** (pantalla AMOLED `#000000` al brillo configurado mostrando cuenta atrás o fecha/hora `Thu 3 Dec, 17:22`). Doble clic apaga por hardware; mantener `2 s` entra en modo descarga USB.

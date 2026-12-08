@@ -125,6 +125,17 @@ inline void formatTimerMMSS(uint32_t totalSeconds, char *buf, size_t bufSize) {
 }
 
 /**
+ * Formats overtime seconds as +MM:SS (clamped at +120:00). Requires bufSize >= 8.
+ */
+inline void formatOvertimeMMSS(uint32_t totalSeconds, char *buf, size_t bufSize) {
+    if (!buf || bufSize < 8) {
+        return;
+    }
+    buf[0] = '+';
+    formatTimerMMSS(totalSeconds, buf + 1, bufSize - 1);
+}
+
+/**
  * Formats wall-clock time as HH:MM (24-hour, modulo 24h/60m).
  */
 inline void formatClockHHMM(uint8_t hour, uint8_t minute, char *buf, size_t bufSize) {

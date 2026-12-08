@@ -110,25 +110,28 @@ void update() {
             HapticAudio::playStageClick();
             BleHidKeyboard::sendKey(KEY_RETURN);
             break;
-        case Kairos::StopwatchCommand::TIMER_STOP_RESET:
-            HapticAudio::playStageClick();
-            ScreenTimer::stopAndReset();
-            break;
         case Kairos::StopwatchCommand::TIMER_PLAY_PAUSE:
-            HapticAudio::playClick();
-            ScreenTimer::togglePlayPause();
+            s_engine.suppressRepeat();
+            HapticAudio::playStageClick();
+            ScreenTimer::primaryAction();
             break;
-        case Kairos::StopwatchCommand::TIMER_SUB_5M:
-            HapticAudio::playPrevClick();
-            ScreenTimer::subtractMinutes(5);
+        case Kairos::StopwatchCommand::TIMER_SUB_1M:
+            if (ScreenTimer::adjustMinutes(-1)) {
+                HapticAudio::playPrevClick();
+            }
             break;
-        case Kairos::StopwatchCommand::TIMER_ADD_5M:
-            HapticAudio::playClick();
-            ScreenTimer::addMinutes(5);
+        case Kairos::StopwatchCommand::TIMER_ADD_1M:
+            if (ScreenTimer::adjustMinutes(1)) {
+                HapticAudio::playClick();
+            }
             break;
-        case Kairos::StopwatchCommand::TIMER_ADD_10M:
-            HapticAudio::playClick();
-            ScreenTimer::addMinutes(10);
+        case Kairos::StopwatchCommand::TIMER_LEFT_HOLD:
+            if (ScreenTimer::resetToPreset()) {
+                s_engine.suppressRepeat();
+                HapticAudio::playStageClick();
+            } else if (ScreenTimer::adjustMinutes(-1)) {
+                HapticAudio::playPrevClick();
+            }
             break;
         case Kairos::StopwatchCommand::GO_HOME_TILE:
         case Kairos::StopwatchCommand::WAKE_FULL_UI:

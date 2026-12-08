@@ -116,6 +116,20 @@ def compose_strip(cards: list[tuple[Image.Image, str, str]], out_path: Path, hea
     canvas.convert("RGB").save(out_path)
 
 
+def compose_timer_states(render_dir: Path, out_path: Path, header_note: str) -> None:
+    compose_strip(
+        [
+            (make_circular_badge(render_dir / "screen3_timer.ppm"), "Ready", "-/+ talk length · Play"),
+            (make_circular_badge(render_dir / "timer_running.ppm"), "Running", "Ring empties · Pause · +1 min"),
+            (make_circular_badge(render_dir / "timer_amber.ppm"), "< 5 min", "Amber ring + haptic cue"),
+            (make_circular_badge(render_dir / "timer_paused.ppm"), "Paused", "Resume · hold Reset (ring fills)"),
+            (make_circular_badge(render_dir / "timer_overtime.ppm"), "Overtime", "Counts up · Stop returns to Ready"),
+        ],
+        out_path,
+        header_note,
+    )
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -134,12 +148,17 @@ def main() -> None:
             [
                 (m1, "1. Radial Nav", "4 arcs + NEXT + BtnA/BtnB"),
                 (m2, "2. Stage Control", "Overview · Black · Home · Full"),
-                (m3, "3. Timer + RTC", "00:00..120:00 · 10m/5m Haptics"),
+                (m3, "3. Timer + RTC", "Ring · -/+ · +1m · Overtime"),
                 (m4, "4. Menu & Wi-Fi", "EN/ES/CA · Chg · Wi-Fi Config"),
-                (m5, "5. About Me", "Kairos Remote v1.0.0 · QR"),
+                (m5, "5. About Me", "Kairos Remote v1.1.0 · QR"),
             ],
             OUT_DIR / "screens_preview_c152.png",
             "M5Stack StopWatch C152 (468×468 AMOLED)",
+        )
+        compose_timer_states(
+            dir_c152,
+            OUT_DIR / "timer_states_preview.png",
+            "Stage Timer states · M5Stack StopWatch C152 (468×468 AMOLED)",
         )
 
     print("Generated C152 LVGL previews in", OUT_DIR)

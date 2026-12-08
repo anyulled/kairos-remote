@@ -29,6 +29,10 @@ extern "C" uint32_t millis(void) {
 
 extern "C" void delay(uint32_t) {}
 
+void previewAdvanceMillis(uint32_t ms) {
+    g_fakeMillis += ms;
+}
+
 extern "C" int64_t esp_timer_get_time(void) {
     return static_cast<int64_t>(g_fakeMillis) * 1000LL;
 }

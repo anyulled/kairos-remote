@@ -26,9 +26,6 @@ struct UiStrings {
     const char *stageFullscreen;
     const char *stageOk;
 
-    const char *timerPlayPause;
-    const char *timerStopReset;
-    const char *timerHoldReset;
     const char *timerEndPrefix;
 
     const char *menuLanguage;
@@ -58,9 +55,6 @@ inline const UiStrings &stringsFor(Language lang) {
             "HOME",
             "FULL\nSCREEN",
             "OK",
-            "PLAY /\nPAUSE",
-            "STOP /\nRESET",
-            "Hold 1.5s: Reset",
             "End",
             "LANGUAGE",
             "FAST CHG 425mA",
@@ -85,9 +79,6 @@ inline const UiStrings &stringsFor(Language lang) {
             "INICIO",
             "PANTALLA\nCOMPLETA",
             "OK",
-            "PLAY /\nPAUSA",
-            "PARAR /\nRESET",
-            "Mantener 1.5s: Reset",
             "Fin",
             "IDIOMA",
             "CARGA 425mA",
@@ -112,9 +103,6 @@ inline const UiStrings &stringsFor(Language lang) {
             "INICI",
             "PANTALLA\nCOMPLETA",
             "OK",
-            "PLAY /\nPAUSA",
-            "ATURAR /\nRESET",
-            "Mantenir 1.5s: Reset",
             "Fi",
             "IDIOMA",
             "425mA MAX",
