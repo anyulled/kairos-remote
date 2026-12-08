@@ -16,6 +16,7 @@ bool isUsbPowerPresent();
 bool setFastCharge(bool fast425mA);
 bool isFastChargeEnabled();
 bool enableMotionWake();
+bool consumeSingleClick();
 bool powerOff();
 
 } // namespace M5pm1

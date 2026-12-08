@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "board_pins.h"
+#include "config/config_store.h"
 #include "ui/i18n.h"
 #include "ui/screen_about.h"
 #include "ui/screen_device.h"
@@ -11,6 +12,8 @@
 #include "ui/screen_stage.h"
 #include "ui/screen_timer.h"
 #include "ui/ui_manager.h"
+
+void previewAdvanceMillis(uint32_t ms);
 
 namespace {
 
@@ -52,6 +55,7 @@ void writePpm(const char *path) {
 
 void renderTile(uint8_t idx, const char *outPath) {
     UiManager::setActiveTile(idx, false);
+    previewAdvanceMillis(1);
     lv_timer_handler();
     lv_refr_now(nullptr);
     writePpm(outPath);
@@ -76,6 +80,7 @@ int main(int argc, char **argv) {
     dispDrv.draw_buf = &drawBuf;
     lv_disp_drv_register(&dispDrv);
 
+    ConfigStore::begin();
     I18n::begin();
     UiManager::begin();
     ScreenNav::create(UiManager::getTile(0));
@@ -86,7 +91,7 @@ int main(int argc, char **argv) {
 
     UiManager::updateBleStatus(true);
     UiManager::updateBattery(85, false);
-    ScreenTimer::setRemainingSeconds(15 * 60);
+    ScreenTimer::setPresetSeconds(15 * 60);
     ScreenDevice::refreshTelemetry();
 
     char path[256];
@@ -100,6 +105,28 @@ int main(int argc, char **argv) {
     renderTile(3, path);
     snprintf(path, sizeof(path), "%s/screen_about.ppm", outDir);
     renderTile(4, path);
+
+    // Timer state gallery: READY (above) -> RUNNING -> AMBER (< 5m) -> PAUSED -> OVERTIME.
+    ScreenTimer::primaryAction();               // start 15:00
+    previewAdvanceMillis(4U * 60000U + 13000U); // 10:47 left
+    snprintf(path, sizeof(path), "%s/timer_running.ppm", outDir);
+    renderTile(2, path);
+
+    previewAdvanceMillis(6U * 60000U + 22000U); // 04:25 left (< 5 min -> amber)
+    snprintf(path, sizeof(path), "%s/timer_amber.ppm", outDir);
+    renderTile(2, path);
+
+    ScreenTimer::primaryAction();               // pause
+    previewAdvanceMillis(400U);                 // bright blink phase
+    snprintf(path, sizeof(path), "%s/timer_paused.ppm", outDir);
+    renderTile(2, path);
+
+    ScreenTimer::primaryAction();               // resume
+    previewAdvanceMillis(265000U + 200U);       // crosses 00:00 -> OVERTIME
+    lv_timer_handler();
+    previewAdvanceMillis(41800U);               // +00:42 (solid red)
+    snprintf(path, sizeof(path), "%s/timer_overtime.ppm", outDir);
+    renderTile(2, path);
 
     return 0;
 }

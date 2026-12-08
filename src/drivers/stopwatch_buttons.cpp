@@ -10,13 +10,16 @@
 #include "board_pins.h"
 #include "drivers/board_hal.h"
 #include "drivers/button_logic.h"
+#include "drivers/m5pm1.h"
 #include "power/power_manager.h"
 #include "ui/screen_timer.h"
 #include "ui/ui_manager.h"
 
 namespace {
 
+constexpr int64_t PWR_BTN_POLL_US = 50000LL;
 Kairos::DualButtonEngine s_engine;
+int64_t s_lastPwrBtnPollUs = 0;
 
 } // namespace
 
@@ -27,14 +30,28 @@ void begin() {
     pinMode(PIN_BTN_B, INPUT); // External pull-up on C152
     const bool rawA = (digitalRead(PIN_BTN_A) == LOW);
     const bool rawB = (digitalRead(PIN_BTN_B) == LOW);
-    s_engine.reset(rawA, rawB, esp_timer_get_time());
+    const int64_t nowUs = esp_timer_get_time();
+    s_engine.reset(rawA, rawB, nowUs);
+    s_lastPwrBtnPollUs = nowUs;
 }
 
 void update() {
+    const int64_t nowUs = esp_timer_get_time();
+    if ((nowUs - s_lastPwrBtnPollUs) >= PWR_BTN_POLL_US) {
+        s_lastPwrBtnPollUs = nowUs;
+        if (M5pm1::consumeSingleClick()) {
+            const bool enteredGlance = PowerManager::toggleGlance();
+            if (!enteredGlance) {
+                s_engine.suppressRepeat();
+            }
+            HapticAudio::playStageClick();
+        }
+    }
+
     const bool rawA = (digitalRead(PIN_BTN_A) == LOW);
     const bool rawB = (digitalRead(PIN_BTN_B) == LOW);
 
-    const Kairos::ButtonAction action = s_engine.update(rawA, rawB, esp_timer_get_time());
+    const Kairos::ButtonAction action = s_engine.update(rawA, rawB, nowUs);
     const bool glance = UiManager::isGlanceActive();
     const uint8_t tile = UiManager::getActiveTileIndex();
     const Kairos::StopwatchCommand cmd = Kairos::resolveStopwatchCommand(action, tile, glance);
@@ -43,6 +60,7 @@ void update() {
     }
 
     if (cmd == Kairos::StopwatchCommand::WAKE_FULL_UI) {
+        s_engine.suppressRepeat();
         PowerManager::notifyTouchActivity();
         UiManager::setGlanceMode(false);
         DisplayHal::setBrightness(FULL_BRIGHTNESS_PCT);
@@ -92,25 +110,28 @@ void update() {
             HapticAudio::playStageClick();
             BleHidKeyboard::sendKey(KEY_RETURN);
             break;
-        case Kairos::StopwatchCommand::TIMER_STOP_RESET:
-            HapticAudio::playStageClick();
-            ScreenTimer::stopAndReset();
-            break;
         case Kairos::StopwatchCommand::TIMER_PLAY_PAUSE:
-            HapticAudio::playClick();
-            ScreenTimer::togglePlayPause();
+            s_engine.suppressRepeat();
+            HapticAudio::playStageClick();
+            ScreenTimer::primaryAction();
             break;
-        case Kairos::StopwatchCommand::TIMER_SUB_5M:
-            HapticAudio::playPrevClick();
-            ScreenTimer::subtractMinutes(5);
+        case Kairos::StopwatchCommand::TIMER_SUB_1M:
+            if (ScreenTimer::adjustMinutes(-1)) {
+                HapticAudio::playPrevClick();
+            }
             break;
-        case Kairos::StopwatchCommand::TIMER_ADD_5M:
-            HapticAudio::playClick();
-            ScreenTimer::addMinutes(5);
+        case Kairos::StopwatchCommand::TIMER_ADD_1M:
+            if (ScreenTimer::adjustMinutes(1)) {
+                HapticAudio::playClick();
+            }
             break;
-        case Kairos::StopwatchCommand::TIMER_ADD_10M:
-            HapticAudio::playClick();
-            ScreenTimer::addMinutes(10);
+        case Kairos::StopwatchCommand::TIMER_LEFT_HOLD:
+            if (ScreenTimer::resetToPreset()) {
+                s_engine.suppressRepeat();
+                HapticAudio::playStageClick();
+            } else if (ScreenTimer::adjustMinutes(-1)) {
+                HapticAudio::playPrevClick();
+            }
             break;
         case Kairos::StopwatchCommand::GO_HOME_TILE:
         case Kairos::StopwatchCommand::WAKE_FULL_UI:

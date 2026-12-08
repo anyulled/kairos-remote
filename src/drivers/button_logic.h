@@ -24,11 +24,10 @@ enum class StopwatchCommand : uint8_t {
     STAGE_BLACKOUT,
     STAGE_HOME,
     STAGE_ENTER,
-    TIMER_STOP_RESET,
     TIMER_PLAY_PAUSE,
-    TIMER_SUB_5M,
-    TIMER_ADD_5M,
-    TIMER_ADD_10M,
+    TIMER_SUB_1M,
+    TIMER_ADD_1M,
+    TIMER_LEFT_HOLD,
     GO_HOME_TILE,
     WAKE_FULL_UI,
 };
@@ -98,15 +97,15 @@ inline StopwatchCommand resolveStopwatchCommand(
         case 2: // Timer
             switch (action) {
                 case ButtonAction::SHORT_A:
-                    return StopwatchCommand::TIMER_STOP_RESET;
-                case ButtonAction::LONG_A:
                 case ButtonAction::REPEAT_A:
-                    return StopwatchCommand::TIMER_SUB_5M;
+                    return StopwatchCommand::TIMER_SUB_1M;
+                case ButtonAction::LONG_A:
+                    return StopwatchCommand::TIMER_LEFT_HOLD;
                 case ButtonAction::SHORT_B:
-                    return StopwatchCommand::TIMER_ADD_5M;
+                    return StopwatchCommand::TIMER_ADD_1M;
                 case ButtonAction::LONG_B:
+                    return StopwatchCommand::TIMER_PLAY_PAUSE;
                 case ButtonAction::REPEAT_B:
-                    return StopwatchCommand::TIMER_ADD_10M;
                 case ButtonAction::COMBO_AB:
                 case ButtonAction::NONE:
                     return StopwatchCommand::NONE;
@@ -139,8 +138,17 @@ public:
             m_btns[i].pressStartUs = nowUs;
             m_btns[i].lastRepeatUs = nowUs;
             m_btns[i].longFired = false;
+            m_btns[i].repeatSuppressed = false;
         }
         m_comboConsumed = false;
+    }
+
+    void suppressRepeat() {
+        for (int i = 0; i < 2; ++i) {
+            if (m_btns[i].stable) {
+                m_btns[i].repeatSuppressed = true;
+            }
+        }
     }
 
     ButtonAction update(bool rawA, bool rawB, int64_t nowUs) {
@@ -158,11 +166,13 @@ public:
                     m_btns[i].pressStartUs = nowUs;
                     m_btns[i].lastRepeatUs = nowUs;
                     m_btns[i].longFired = false;
+                    m_btns[i].repeatSuppressed = false;
                 } else {
                     if (!m_comboConsumed && !m_btns[i].longFired && action == ButtonAction::NONE) {
                         action = (i == 0) ? ButtonAction::SHORT_A : ButtonAction::SHORT_B;
                     }
                     m_btns[i].longFired = false;
+                    m_btns[i].repeatSuppressed = false;
                 }
             }
         }
@@ -196,7 +206,8 @@ public:
                     m_btns[i].lastRepeatUs = nowUs;
                     return (i == 0) ? ButtonAction::LONG_A : ButtonAction::LONG_B;
                 }
-                if (m_btns[i].longFired && (nowUs - m_btns[i].lastRepeatUs) >= REPEAT_US) {
+                if (m_btns[i].longFired && !m_btns[i].repeatSuppressed &&
+                    (nowUs - m_btns[i].lastRepeatUs) >= REPEAT_US) {
                     m_btns[i].lastRepeatUs = nowUs;
                     return (i == 0) ? ButtonAction::REPEAT_A : ButtonAction::REPEAT_B;
                 }
@@ -214,6 +225,7 @@ private:
         int64_t pressStartUs = 0;
         int64_t lastRepeatUs = 0;
         bool longFired = false;
+        bool repeatSuppressed = false;
     };
 
     BtnState m_btns[2] = {};

@@ -24,6 +24,9 @@ void setMuted(bool muted);
 bool isMuted();
 bool toggleMute();
 
+void setVibrationEnabled(bool enabled);
+bool isVibrationEnabled();
+
 } // namespace HapticAudio
 
 #endif // KAIROS_HAPTIC_CLICK_H

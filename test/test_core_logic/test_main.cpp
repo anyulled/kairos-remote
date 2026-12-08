@@ -1,7 +1,7 @@
 #include <unity.h>
 
-#include "audio/voice_cue_logic.h"
 #include "ble/hid_keymap.h"
+#include "config/app_config.h"
 #include "drivers/button_logic.h"
 #include "drivers/imu_logic.h"
 #include "power/power_state.h"
@@ -18,7 +18,7 @@ using Kairos::PowerPolicy;
 using Kairos::PowerStepResult;
 using Kairos::StopwatchCommand;
 using Kairos::TimerEvent;
-using Kairos::VoiceCueDetector;
+using Kairos::TimerState;
 using KairosMath::NavZone;
 
 void setUp(void) {}
@@ -151,13 +151,15 @@ void test_timer_engine_play_pause_and_live_add(void) {
     CountdownEngine timer(120 * 1000ULL); // 2:00
     int64_t now = 1000000LL;
 
+    TEST_ASSERT_FALSE(timer.isActive());
     TEST_ASSERT_FALSE(timer.isRunning());
     TEST_ASSERT_EQUAL_UINT32(120, timer.displaySeconds(now));
 
-    timer.togglePlayPause(now);
+    timer.primaryAction(now);
+    TEST_ASSERT_TRUE(timer.isActive());
     TEST_ASSERT_TRUE(timer.isRunning());
 
-    // Advance 30 s -> 90 s left (under 2 min -> amber warning)
+    // Advance 30 s -> 90 s left (under default 5 min warn2 -> amber warning)
     now += 30000000LL;
     TEST_ASSERT_FALSE(timer.tick(now));
     TEST_ASSERT_EQUAL_UINT32(90, timer.displaySeconds(now));
@@ -169,63 +171,124 @@ void test_timer_engine_play_pause_and_live_add(void) {
     TEST_ASSERT_EQUAL_UINT32(390, timer.displaySeconds(now));
     TEST_ASSERT_FALSE(timer.isWarningAmber(now));
 
-    // Pause keeps remaining time frozen
-    timer.togglePlayPause(now);
+    // Pause keeps remaining time frozen (still active for Glance)
+    timer.primaryAction(now);
     TEST_ASSERT_FALSE(timer.isRunning());
+    TEST_ASSERT_TRUE(timer.isActive());
     now += 60000000LL;
     TEST_ASSERT_EQUAL_UINT32(390, timer.displaySeconds(now));
 
     // Clamps at 120:00
     timer.addMinutes(120, now);
     TEST_ASSERT_EQUAL_UINT32(7200, timer.displaySeconds(now));
-
-    // Subtract -5m and clamp to 00:00
-    timer.subtractMinutes(5, now);
-    TEST_ASSERT_EQUAL_UINT32(6900, timer.displaySeconds(now));
-    timer.subtractMinutes(200, now);
-    TEST_ASSERT_EQUAL_UINT32(0, timer.displaySeconds(now));
-    TEST_ASSERT_FALSE(timer.isRunning());
-    TEST_ASSERT_FALSE(timer.isExpired());
 }
 
-void test_timer_engine_expiration_fires_once(void) {
-    CountdownEngine timer(5000ULL); // 5 s
+void test_timer_engine_preset_adjust_ready_only(void) {
+    CountdownEngine timer; // 15:00 default
     int64_t now = 0;
-    timer.togglePlayPause(now);
 
-    now = 5000000LL;
+    TEST_ASSERT_TRUE(timer.adjustPresetMinutes(1));
+    TEST_ASSERT_EQUAL_UINT32(16 * 60, timer.displaySeconds(now));
+    TEST_ASSERT_TRUE(timer.adjustPresetMinutes(-2));
+    TEST_ASSERT_EQUAL_UINT32(14 * 60, timer.displaySeconds(now));
+
+    // Clamped to 01:00 .. 120:00
+    TEST_ASSERT_TRUE(timer.adjustPresetMinutes(-100));
+    TEST_ASSERT_EQUAL_UINT32(60, timer.displaySeconds(now));
+    TEST_ASSERT_FALSE(timer.adjustPresetMinutes(-1));
+    TEST_ASSERT_TRUE(timer.adjustPresetMinutes(200));
+    TEST_ASSERT_EQUAL_UINT32(7200, timer.displaySeconds(now));
+
+    // Preset cannot be changed once running
+    timer.setPresetSeconds(10 * 60);
+    timer.primaryAction(now);
+    TEST_ASSERT_FALSE(timer.adjustPresetMinutes(-1));
+    TEST_ASSERT_EQUAL_UINT32(10 * 60, timer.displaySeconds(now));
+}
+
+void test_timer_engine_expiration_overtime_count_up(void) {
+    CountdownEngine timer(5000ULL); // clamps to 01:00 minimum preset
+    TEST_ASSERT_EQUAL_UINT32(60, timer.displaySeconds(0));
+
+    int64_t now = 0;
+    timer.primaryAction(now);
+
+    now = 60000000LL;
     TEST_ASSERT_TRUE(timer.tick(now));
     TEST_ASSERT_TRUE(timer.isExpired());
+    TEST_ASSERT_TRUE(timer.isOvertime());
+    TEST_ASSERT_TRUE(timer.isActive());
     TEST_ASSERT_FALSE(timer.isRunning());
     TEST_ASSERT_EQUAL_UINT32(0, timer.displaySeconds(now));
 
-    // Subsequent ticks must not re-fire alarm
+    // Subsequent ticks must not re-fire alarm; overtime counts up
     TEST_ASSERT_FALSE(timer.tick(now + 100000LL));
+    TEST_ASSERT_EQUAL_UINT32(42, timer.overtimeSeconds(now + 42500000LL));
 
-    // Adding +1 min clears expired state
-    timer.addMinutes(1, now);
+    char buf[12] = {};
+    KairosMath::formatOvertimeMMSS(timer.overtimeSeconds(now + 83000000LL), buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_STRING("+01:23", buf);
+
+    // Adding +1 min in overtime starts a fresh 1-min countdown
+    timer.addMinutes(1, now + 90000000LL);
+    TEST_ASSERT_TRUE(timer.isRunning());
     TEST_ASSERT_FALSE(timer.isExpired());
-    TEST_ASSERT_EQUAL_UINT32(60, timer.displaySeconds(now));
+    TEST_ASSERT_EQUAL_UINT32(60, timer.displaySeconds(now + 90000000LL));
+
+    // Expire again, then primaryAction stops and restores the preset in READY
+    TEST_ASSERT_TRUE(timer.tick(now + 150000000LL));
+    timer.primaryAction(now + 151000000LL);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerState::READY),
+                            static_cast<uint8_t>(timer.state()));
+    TEST_ASSERT_FALSE(timer.isActive());
+    TEST_ASSERT_EQUAL_UINT32(60, timer.displaySeconds(now + 151000000LL));
 }
 
-void test_timer_engine_hold_reset_1_5s(void) {
+void test_timer_engine_hold_reset_restores_preset(void) {
     CountdownEngine timer(15 * 60000ULL);
     int64_t now = 1000000LL;
-    timer.togglePlayPause(now);
+    timer.primaryAction(now);
 
-    // Hold < 1.5 s only pauses via shortStopTap and does not reset to 00:00 (1.4 s elapsed -> 899 s left)
-    timer.beginStopHold(now);
-    TEST_ASSERT_FALSE(timer.updateStopHold(now + 1400000LL));
-    TEST_ASSERT_TRUE(timer.shortStopTap(now + 1400000LL));
-    TEST_ASSERT_FALSE(timer.isRunning());
-    TEST_ASSERT_EQUAL_UINT32(899, timer.displaySeconds(now + 1400000LL));
+    // Reset is not offered while running
+    timer.beginResetHold(now);
+    TEST_ASSERT_FALSE(timer.isResetHoldActive());
+    TEST_ASSERT_FALSE(timer.updateResetHold(now + 2000000LL));
 
-    // Hold >= 1.5 s resets to 00:00 and swallows release tap
-    timer.beginStopHold(now + 2000000LL);
-    TEST_ASSERT_TRUE(timer.updateStopHold(now + 3500000LL));
-    TEST_ASSERT_EQUAL_UINT32(0, timer.displaySeconds(now + 3500000LL));
-    TEST_ASSERT_FALSE(timer.shortStopTap(now + 3550000LL));
-    timer.clearStopHold();
+    // Pause after 60 s -> 14:00
+    now += 60000000LL;
+    timer.primaryAction(now);
+    TEST_ASSERT_TRUE(timer.canReset());
+    TEST_ASSERT_EQUAL_UINT32(14 * 60, timer.displaySeconds(now));
+
+    // Hold < 1.5 s reports ring progress and cancels cleanly on release
+    timer.beginResetHold(now);
+    TEST_ASSERT_EQUAL_UINT16(500, timer.resetHoldPermille(now + 750000LL));
+    TEST_ASSERT_FALSE(timer.updateResetHold(now + 1400000LL));
+    timer.cancelResetHold();
+    TEST_ASSERT_EQUAL_UINT16(0, timer.resetHoldPermille(now + 1400000LL));
+    TEST_ASSERT_EQUAL_UINT32(14 * 60, timer.displaySeconds(now + 1400000LL));
+
+    // Hold >= 1.5 s restores the full talk length (15:00) in READY
+    timer.beginResetHold(now + 2000000LL);
+    TEST_ASSERT_TRUE(timer.updateResetHold(now + 3500000LL));
+    TEST_ASSERT_FALSE(timer.updateResetHold(now + 3600000LL));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerState::READY),
+                            static_cast<uint8_t>(timer.state()));
+    TEST_ASSERT_EQUAL_UINT32(15 * 60, timer.displaySeconds(now + 3500000LL));
+}
+
+void test_timer_engine_progress_tracks_extensions(void) {
+    CountdownEngine timer(10 * 60000ULL);
+    int64_t now = 0;
+    TEST_ASSERT_EQUAL_UINT16(1000, timer.progressPermille(now));
+
+    timer.primaryAction(now);
+    now += 5 * 60000000LL; // 5:00 of 10:00 left
+    TEST_ASSERT_EQUAL_UINT16(500, timer.progressPermille(now));
+
+    // +5 min -> 10:00 left of a 15:00 budget
+    timer.addMinutes(5, now);
+    TEST_ASSERT_EQUAL_UINT16(666, timer.progressPermille(now));
 }
 
 void test_power_policy_dim_restore_and_sleep(void) {
@@ -264,39 +327,50 @@ void test_power_policy_dim_restore_and_sleep(void) {
 }
 
 void test_timer_warning_milestones_and_rearm(void) {
-    CountdownEngine timer(180 * 1000ULL); // 3:00
+    CountdownEngine timer(12 * 60000ULL); // 12:00
     int64_t now = 0;
-    timer.togglePlayPause(now);
+    timer.primaryAction(now);
 
-    // At 2:01 remaining -> no warning yet
-    now = 59 * 1000000LL;
+    // At 10:01 remaining -> no warning yet
+    now = 119 * 1000000LL;
     TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::NONE),
                             static_cast<uint8_t>(timer.tickEvent(now)));
 
-    // Cross 2:00 boundary -> WARN_2MIN fires once
-    now = 60 * 1000000LL;
-    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::WARN_2MIN),
+    // Cross 10:00 boundary -> WARN_10MIN fires once
+    now = 120 * 1000000LL;
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::WARN_10MIN),
                             static_cast<uint8_t>(timer.tickEvent(now)));
     TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::NONE),
                             static_cast<uint8_t>(timer.tickEvent(now + 100000LL)));
 
-    // Live +2 min moves remaining to 4:00 and re-arms warnings
+    // Live +2 min moves remaining to 12:00 and re-arms 10m warning
     timer.addMinutes(2, now);
-    now += 120 * 1000000LL; // back at 2:00 remaining
-    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::WARN_2MIN),
+    now += 120 * 1000000LL; // back at 10:00 remaining
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::WARN_10MIN),
                             static_cast<uint8_t>(timer.tickEvent(now)));
 
-    // Cross 1:00 boundary -> WARN_1MIN fires once
-    now += 60 * 1000000LL;
-    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::WARN_1MIN),
+    // Cross 5:00 boundary -> WARN_5MIN fires once
+    now += 300 * 1000000LL;
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::WARN_5MIN),
                             static_cast<uint8_t>(timer.tickEvent(now)));
 
     // Expire at 00:00 -> EXPIRED fires once
-    now += 60 * 1000000LL;
+    now += 300 * 1000000LL;
     TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::EXPIRED),
                             static_cast<uint8_t>(timer.tickEvent(now)));
     TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::NONE),
                             static_cast<uint8_t>(timer.tickEvent(now + 100000LL)));
+
+    // Custom warning thresholds: 4 min & 2 min (0 disables a milestone)
+    timer.setWarningMinutes(4, 2);
+    timer.setPresetSeconds(5 * 60U);
+    timer.primaryAction(now);
+    now += 60 * 1000000LL; // 4:00 left
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::WARN_10MIN),
+                            static_cast<uint8_t>(timer.tickEvent(now)));
+    now += 120 * 1000000LL; // 2:00 left
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TimerEvent::WARN_5MIN),
+                            static_cast<uint8_t>(timer.tickEvent(now)));
 }
 
 void test_clock_and_end_time_formatting(void) {
@@ -361,66 +435,52 @@ void test_imu_gestures_wake_flip_facedown(void) {
     int64_t now = 0;
     imu.reset(now);
 
-    // Baseline upright
+    // Steady face-up must never emit exitGlance or enterGlance
     ImuStepResult r = imu.update(0.0f, 0.0f, 1.0f, now, false);
     TEST_ASSERT_FALSE(r.faceDown);
-    TEST_ASSERT_FALSE(r.flipChanged);
-    TEST_ASSERT_FALSE(r.raiseToWake);
-
-    // Raise-to-wake while dimmed
-    now += 100000LL;
-    r = imu.update(0.30f, 0.25f, 0.90f, now, true);
-    TEST_ASSERT_TRUE(r.raiseToWake);
-
-    // Cooldown suppresses immediate repeat wake
-    now += 200000LL;
+    TEST_ASSERT_FALSE(r.enterGlance);
+    TEST_ASSERT_FALSE(r.exitGlance);
+    now += 500000LL;
     r = imu.update(0.0f, 0.0f, 1.0f, now, true);
-    TEST_ASSERT_FALSE(r.raiseToWake);
-
-    // 180-deg flip sustained 600 ms
-    now = 2000000LL;
-    imu.update(0.0f, -0.70f, 0.70f, now, false);
-    r = imu.update(0.0f, -0.70f, 0.70f, now + 650000LL, false);
-    TEST_ASSERT_TRUE(r.flipChanged);
-    TEST_ASSERT_TRUE(r.targetFlipped);
-
-    // Face-down sustained 400 ms locks, hysteresis unlocks above -0.45g
-    now = 3000000LL;
-    imu.update(0.0f, 0.0f, -0.95f, now, false);
-    r = imu.update(0.0f, 0.0f, -0.95f, now + 450000LL, false);
-    TEST_ASSERT_TRUE(r.faceDown);
-    r = imu.update(0.0f, 0.0f, -0.60f, now + 500000LL, false);
-    TEST_ASSERT_TRUE(r.faceDown);
-    r = imu.update(0.0f, 0.0f, 0.80f, now + 550000LL, false);
     TEST_ASSERT_FALSE(r.faceDown);
-}
+    TEST_ASSERT_FALSE(r.enterGlance);
+    TEST_ASSERT_FALSE(r.exitGlance);
 
-void test_voice_cue_detector_threshold_and_level(void) {
-    VoiceCueDetector det;
-    det.reset();
+    // Brief tilt (< 350 ms) must not enter Glance
+    now += 100000LL;
+    r = imu.update(0.0f, 0.0f, -0.90f, now, false);
+    TEST_ASSERT_FALSE(r.enterGlance);
 
-    int16_t quiet[64] = {};
-    for (int i = 0; i < 64; ++i) {
-        quiet[i] = 100;
-    }
-    TEST_ASSERT_FALSE(det.processFrame(quiet, 64));
-    TEST_ASSERT_EQUAL_UINT8(2, det.levelPercent());
+    // Sustained face-down (>= 350 ms) emits enterGlance once
+    now += ImuGestureEngine::HOLD_US;
+    r = imu.update(0.0f, 0.0f, -0.90f, now, false);
+    TEST_ASSERT_TRUE(r.enterGlance);
+    TEST_ASSERT_FALSE(r.exitGlance);
+    TEST_ASSERT_TRUE(r.faceDown);
 
-    int16_t loud[64] = {};
-    for (int i = 0; i < 64; ++i) {
-        loud[i] = (i % 2 == 0) ? 2100 : -2100;
-    }
-    // Transient 1 frame does not trigger
-    TEST_ASSERT_FALSE(det.processFrame(loud, 64));
-    TEST_ASSERT_FALSE(det.processFrame(quiet, 64));
+    // Staying face-down or in neutral hysteresis zone does not re-trigger or flap
+    now += 100000LL;
+    r = imu.update(0.0f, 0.0f, -0.90f, now, true);
+    TEST_ASSERT_FALSE(r.enterGlance);
+    TEST_ASSERT_TRUE(r.faceDown);
+    now += 500000LL;
+    r = imu.update(0.0f, 0.0f, -0.20f, now, true);
+    TEST_ASSERT_FALSE(r.exitGlance);
+    TEST_ASSERT_TRUE(r.faceDown);
 
-    // 4 consecutive loud frames trigger once
-    TEST_ASSERT_FALSE(det.processFrame(loud, 64));
-    TEST_ASSERT_FALSE(det.processFrame(loud, 64));
-    TEST_ASSERT_FALSE(det.processFrame(loud, 64));
-    TEST_ASSERT_TRUE(det.processFrame(loud, 64));
-    TEST_ASSERT_EQUAL_UINT8(60, det.levelPercent());
-    TEST_ASSERT_FALSE(det.processFrame(loud, 64));
+    // Turning back face-up (> +0.45g sustained 350 ms) emits exitGlance once
+    now += 100000LL;
+    r = imu.update(0.0f, 0.0f, 0.85f, now, true);
+    TEST_ASSERT_FALSE(r.exitGlance);
+    now += ImuGestureEngine::HOLD_US;
+    r = imu.update(0.0f, 0.0f, 0.85f, now, true);
+    TEST_ASSERT_TRUE(r.exitGlance);
+    TEST_ASSERT_FALSE(r.faceDown);
+
+    // Staying face-up does not re-emit exitGlance
+    now += 500000LL;
+    r = imu.update(0.0f, 0.0f, 0.90f, now, false);
+    TEST_ASSERT_FALSE(r.exitGlance);
 }
 
 void test_stopwatch_per_screen_button_mapping(void) {
@@ -447,17 +507,17 @@ void test_stopwatch_per_screen_button_mapping(void) {
                             static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::LONG_B, 1, false)));
 
     // Tile 2: Timer
-    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_STOP_RESET),
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_SUB_1M),
                             static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::SHORT_A, 2, false)));
-    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_ADD_5M),
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_ADD_1M),
                             static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::SHORT_B, 2, false)));
-    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_SUB_5M),
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_LEFT_HOLD),
                             static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::LONG_A, 2, false)));
-    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_SUB_5M),
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_SUB_1M),
                             static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::REPEAT_A, 2, false)));
-    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_ADD_10M),
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_PLAY_PAUSE),
                             static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::LONG_B, 2, false)));
-    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_ADD_10M),
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::NONE),
                             static_cast<uint8_t>(resolveStopwatchCommand(ButtonAction::REPEAT_B, 2, false)));
 
     // Tile 3: Menu / Device (touch lock removed)
@@ -532,6 +592,155 @@ void test_i18n_and_glance_datetime_formatting(void) {
     TEST_ASSERT_EQUAL_STRING("ENDAVANT", Kairos::stringsFor(Language::CA).navCenter);
 }
 
+void test_glance_wake_hold_does_not_repeat_timer(void) {
+    using Kairos::resolveStopwatchCommand;
+
+    DualButtonEngine btns;
+    int64_t now = 0;
+    btns.reset(false, false, now);
+
+    constexpr uint8_t kTimerTile = 2;
+    bool glance = true;
+
+    // 1. Press and hold BtnB on Timer tile while Glance is active
+    now = 100000LL;
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::NONE),
+                            static_cast<uint8_t>(btns.update(false, true, now)));
+    now += DualButtonEngine::DEBOUNCE_US + 5000LL;
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::NONE),
+                            static_cast<uint8_t>(btns.update(false, true, now)));
+
+    // 2. Holding past LONG_PRESS_US wakes full UI and suppresses repeat for that hold
+    now += DualButtonEngine::LONG_PRESS_US;
+    const ButtonAction wakeAction = btns.update(false, true, now);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::LONG_B),
+                            static_cast<uint8_t>(wakeAction));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::WAKE_FULL_UI),
+                            static_cast<uint8_t>(resolveStopwatchCommand(wakeAction, kTimerTile, glance)));
+    btns.suppressRepeat();
+    glance = false;
+
+    // 3. Continuing to hold BtnB past two REPEAT_US intervals emits no repeat/timer adjustment
+    for (int step = 0; step < 2; ++step) {
+        now += DualButtonEngine::REPEAT_US + 50000LL;
+        const ButtonAction heldAction = btns.update(false, true, now);
+        TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::NONE),
+                                static_cast<uint8_t>(heldAction));
+        TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::NONE),
+                                static_cast<uint8_t>(resolveStopwatchCommand(heldAction, kTimerTile, glance)));
+    }
+
+    // 4. Releasing BtnB emits NONE (no spurious SHORT_B)
+    now += 50000LL;
+    btns.update(false, false, now);
+    now += DualButtonEngine::DEBOUNCE_US + 5000LL;
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::NONE),
+                            static_cast<uint8_t>(btns.update(false, false, now)));
+
+    // 5. Fresh holds outside Glance map LONG_B -> TIMER_PLAY_PAUSE (no repeat) and LONG_A -> TIMER_LEFT_HOLD + REPEAT_A
+    now += 100000LL;
+    btns.update(false, true, now);
+    now += DualButtonEngine::DEBOUNCE_US + 5000LL;
+    btns.update(false, true, now);
+    now += DualButtonEngine::LONG_PRESS_US;
+    const ButtonAction playAction = btns.update(false, true, now);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::LONG_B),
+                            static_cast<uint8_t>(playAction));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_PLAY_PAUSE),
+                            static_cast<uint8_t>(resolveStopwatchCommand(playAction, kTimerTile, glance)));
+
+    now += 50000LL;
+    btns.update(false, false, now);
+    now += DualButtonEngine::DEBOUNCE_US + 5000LL;
+    btns.update(false, false, now);
+
+    now += 100000LL;
+    btns.update(true, false, now);
+    now += DualButtonEngine::DEBOUNCE_US + 5000LL;
+    btns.update(true, false, now);
+    now += DualButtonEngine::LONG_PRESS_US;
+    const ButtonAction leftHoldAction = btns.update(true, false, now);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_LEFT_HOLD),
+                            static_cast<uint8_t>(resolveStopwatchCommand(leftHoldAction, kTimerTile, glance)));
+
+    now += DualButtonEngine::REPEAT_US + 50000LL;
+    const ButtonAction repeatAction = btns.update(true, false, now);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(ButtonAction::REPEAT_A),
+                            static_cast<uint8_t>(repeatAction));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(StopwatchCommand::TIMER_SUB_1M),
+                            static_cast<uint8_t>(resolveStopwatchCommand(repeatAction, kTimerTile, glance)));
+}
+
+void test_power_policy_toggle_glance(void) {
+    PowerPolicy policy;
+    int64_t now = 0;
+    policy.reset(now, 4000.0f);
+    TEST_ASSERT_FALSE(policy.isDimmed());
+
+    // Manual toggle enters Glance immediately and resets activity timestamp
+    const int64_t t1 = 2000000LL;
+    TEST_ASSERT_TRUE(policy.toggleDimmed(t1));
+    TEST_ASSERT_TRUE(policy.isDimmed());
+    const PowerStepResult idleStep = policy.evaluate(t1 + PowerPolicy::SLEEP_TIMEOUT_US - 1000LL, false);
+    TEST_ASSERT_FALSE(idleStep.enterDeepSleep);
+
+    // Manual toggle exits Glance and delays auto-dimming for another full DIM_TIMEOUT_US
+    const int64_t t2 = t1 + 5000000LL;
+    TEST_ASSERT_FALSE(policy.toggleDimmed(t2));
+    TEST_ASSERT_FALSE(policy.isDimmed());
+
+    const PowerStepResult beforeDim = policy.evaluate(t2 + PowerPolicy::DIM_TIMEOUT_US - 1000LL, false);
+    TEST_ASSERT_FALSE(beforeDim.brightnessChanged);
+    TEST_ASSERT_FALSE(policy.isDimmed());
+
+    const PowerStepResult atDim = policy.evaluate(t2 + PowerPolicy::DIM_TIMEOUT_US, false);
+    TEST_ASSERT_TRUE(atDim.brightnessChanged);
+    TEST_ASSERT_TRUE(policy.isDimmed());
+}
+
+void test_app_config_sanitize_and_json_escape(void) {
+    Kairos::AppConfig cfg = Kairos::makeDefaultConfig();
+    TEST_ASSERT_EQUAL_UINT8(10U, cfg.warn1Minutes);
+    TEST_ASSERT_EQUAL_UINT8(5U, cfg.warn2Minutes);
+    TEST_ASSERT_EQUAL_STRING("Anyul Rivas", cfg.aboutName);
+    TEST_ASSERT_EQUAL_STRING("@anyulled", cfg.aboutHandle);
+    TEST_ASSERT_EQUAL_STRING("https://www.linkedin.com/in/anyulled/", cfg.aboutUrl);
+
+    // Clamp out-of-range numeric settings, strip non-ASCII/spaces, and restore empty required fields
+    cfg.language = static_cast<Kairos::Language>(9);
+    cfg.dimTimeoutSec = 2U;        // clamped to 5..300
+    cfg.glanceBrightnessPct = 99U; // clamped to 5..80
+    cfg.sleepTimeoutMin = 0U;      // clamped to 1..120
+    cfg.warn1Minutes = 8U;
+    cfg.warn2Minutes = 12U;        // forced < warn1Minutes -> 7
+    Kairos::copyAsciiTrimmed("   ", cfg.aboutName, sizeof(cfg.aboutName));
+    Kairos::copyAsciiTrimmed("", cfg.aboutUrl, sizeof(cfg.aboutUrl));
+
+    Kairos::sanitizeConfig(cfg);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(Kairos::Language::EN),
+                            static_cast<uint8_t>(cfg.language));
+    TEST_ASSERT_EQUAL_UINT16(5U, cfg.dimTimeoutSec);
+    TEST_ASSERT_EQUAL_UINT8(80U, cfg.glanceBrightnessPct);
+    TEST_ASSERT_EQUAL_UINT16(1U, cfg.sleepTimeoutMin);
+    TEST_ASSERT_EQUAL_UINT8(7U, cfg.warn2Minutes);
+    TEST_ASSERT_EQUAL_STRING("Anyul Rivas", cfg.aboutName);
+    TEST_ASSERT_EQUAL_STRING("https://www.linkedin.com/in/anyulled/", cfg.aboutUrl);
+
+    // dimTimeoutSec = 0 disables auto-dim, and setSleepInhibited blocks deep sleep
+    Kairos::PowerPolicy policy;
+    policy.reset(0, 4000.0f);
+    policy.setTimeouts(0U, 1U);
+    policy.setSleepInhibited(true);
+    const PowerStepResult pRes = policy.evaluate(120000000LL, false);
+    TEST_ASSERT_FALSE(pRes.brightnessChanged);
+    TEST_ASSERT_FALSE(policy.isDimmed());
+    TEST_ASSERT_FALSE(pRes.enterDeepSleep);
+
+    char escaped[64] = {};
+    Kairos::jsonEscape("A\"B\\C\nD", escaped, sizeof(escaped));
+    TEST_ASSERT_EQUAL_STRING("A\\\"B\\\\C\\nD", escaped);
+}
+
 int main(int argc, char **argv) {
     (void)argc;
     (void)argv;
@@ -545,15 +754,19 @@ int main(int argc, char **argv) {
     RUN_TEST(test_timer_formatting);
     RUN_TEST(test_hid_ascii_keymap);
     RUN_TEST(test_timer_engine_play_pause_and_live_add);
-    RUN_TEST(test_timer_engine_expiration_fires_once);
-    RUN_TEST(test_timer_engine_hold_reset_1_5s);
+    RUN_TEST(test_timer_engine_preset_adjust_ready_only);
+    RUN_TEST(test_timer_engine_expiration_overtime_count_up);
+    RUN_TEST(test_timer_engine_hold_reset_restores_preset);
+    RUN_TEST(test_timer_engine_progress_tracks_extensions);
     RUN_TEST(test_power_policy_dim_restore_and_sleep);
     RUN_TEST(test_timer_warning_milestones_and_rearm);
     RUN_TEST(test_clock_and_end_time_formatting);
     RUN_TEST(test_dual_button_short_long_and_combo);
     RUN_TEST(test_imu_gestures_wake_flip_facedown);
-    RUN_TEST(test_voice_cue_detector_threshold_and_level);
     RUN_TEST(test_stopwatch_per_screen_button_mapping);
     RUN_TEST(test_i18n_and_glance_datetime_formatting);
+    RUN_TEST(test_glance_wake_hold_does_not_repeat_timer);
+    RUN_TEST(test_power_policy_toggle_glance);
+    RUN_TEST(test_app_config_sanitize_and_json_escape);
     return UNITY_END();
 }
