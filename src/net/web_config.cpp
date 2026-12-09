@@ -16,6 +16,7 @@
 #include "config/config_store.h"
 #include "drivers/m5pm1.h"
 #include "drivers/rtc_rx8130.h"
+#include "net/clock_recovery.h"
 #include "power/power_manager.h"
 #include "ui/i18n.h"
 #include "ui/nav_math.h"
@@ -87,6 +88,19 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent)}
     <button type="button" class="btn ok" style="margin-top:12px" onclick="syncTime()">Sync RTC Clock from Phone</button>
   </div>
 
+  <form class="card" method="post" action="/api/clock-network" onsubmit="saveClockNetwork(event)">
+    <h2>Automatic Clock Recovery</h2>
+    <p id="clockNetworkStatus"></p>
+    <label class="field"><span>2.4 GHz Wi-Fi network name</span><input name="ssid" maxlength="32" required></label>
+    <label class="field"><span>Wi-Fi password (blank for an open network)</span><input name="password" type="password" maxlength="64"></label>
+    <label class="field"><span>Local time zone (POSIX rule)</span>
+      <input name="timezone" maxlength="96" placeholder="UTC0" required>
+    </label>
+    <p>Use UTC0 for UTC or CET-1CEST,M3.5.0,M10.5.0/3 for mainland Spain.</p>
+    <button class="btn" type="submit">Save Recovery Network</button>
+    <button class="btn danger" type="button" onclick="forgetClockNetwork()">Forget Network</button>
+  </form>
+
   <form id="cfgForm" onsubmit="saveCfg(event)">
     <div class="card">
       <h2>Interface &amp; Hardware</h2>
@@ -145,6 +159,9 @@ async function loadStatus(){
   $('stBat').textContent = d.batteryPct + '% (' + d.batteryMv + ' mV)';
   $('stBle').textContent = d.bleConnected ? 'Connected' : 'Advertising';
   $('stRtc').textContent = d.rtc;
+  $('clockNetworkStatus').textContent = d.clockNetworkSaved
+    ? 'A recovery network is saved.'
+    : 'Save a network to recover the clock after power loss.';
   $('stSrc').textContent = d.usbPower ? 'USB 5V' : 'Battery';
   const c = d.config;
   $('f_language').value = String(c.language);
@@ -179,6 +196,30 @@ async function saveCfg(e){
   body.set('aboutUrl', $('f_aboutUrl').value);
   const r = await fetch('/api/config', {method:'POST', body});
   if(r.ok){ toast('Saved to watch'); await loadStatus(); } else { toast('Save failed'); }
+}
+async function saveClockNetwork(e){
+  e.preventDefault();
+  const form = e.currentTarget;
+  try {
+    const body = new URLSearchParams(new FormData(form));
+    const r = await fetch('/api/clock-network', {method:'POST', body});
+    if(!r.ok) throw new Error();
+    form.reset();
+    await loadStatus();
+    toast('Recovery network saved');
+  } catch {
+    toast('Could not save recovery network. Check the network name, password and time zone.');
+  }
+}
+async function forgetClockNetwork(){
+  try {
+    const r = await fetch('/api/clock-network/forget', {method:'POST'});
+    if(!r.ok) throw new Error();
+    await loadStatus();
+    toast('Recovery network forgotten');
+  } catch {
+    toast('Could not forget recovery network');
+  }
 }
 async function syncTime(showToast = true){
   const now = new Date();
@@ -256,7 +297,7 @@ void sendStatusJson() {
     char payload[1024] = {};
     snprintf(payload, sizeof(payload),
              "{\"version\":\"%s\",\"batteryPct\":%u,\"batteryMv\":%u,\"usbPower\":%s,"
-             "\"bleConnected\":%s,\"rtc\":\"%s\",\"config\":{\"language\":%u,"
+             "\"bleConnected\":%s,\"rtc\":\"%s\",\"clockNetworkSaved\":%s,\"config\":{\"language\":%u,"
              "\"audioMuted\":%s,\"vibrationEnabled\":%s,\"fastCharge\":%s,"
              "\"imuFaceGlance\":%s,\"dimTimeoutSec\":%u,\"glanceBrightnessPct\":%u,"
              "\"sleepTimeoutMin\":%u,\"warn1Minutes\":%u,\"warn2Minutes\":%u,"
@@ -267,6 +308,7 @@ void sendStatusJson() {
              M5pm1::isUsbPowerPresent() ? "true" : "false",
              BleHidKeyboard::isConnected() ? "true" : "false",
              rtcBuf,
+             ClockRecovery::isConfigured() ? "true" : "false",
              static_cast<unsigned>(cfg.language),
              cfg.audioMuted ? "true" : "false",
              cfg.vibrationEnabled ? "true" : "false",
@@ -360,7 +402,29 @@ void handleSetTime() {
     s_server.send(200, "application/json", "{\"ok\":true}");
 }
 
+void handleSaveClockNetwork() {
+    if (!ClockRecovery::saveNetwork(s_server.arg("ssid").c_str(),
+                                    s_server.arg("password").c_str(),
+                                    s_server.arg("timezone").c_str())) {
+        s_server.send(400, "application/json", "{\"ok\":false}");
+        return;
+    }
+    s_server.send(200, "application/json", "{\"ok\":true}");
+}
+
+void handleForgetClockNetwork() {
+    if (!ClockRecovery::forgetNetwork()) {
+        s_server.send(500, "application/json", "{\"ok\":false}");
+        return;
+    }
+    s_server.send(200, "application/json", "{\"ok\":true}");
+}
+
 void handleReset() {
+    if (!ClockRecovery::forgetNetwork()) {
+        s_server.send(500, "application/json", "{\"ok\":false}");
+        return;
+    }
     ConfigStore::resetDefaults();
     sendStatusJson();
 }
@@ -385,6 +449,8 @@ void registerRoutes() {
     s_server.on("/api/status", HTTP_GET, sendStatusJson);
     s_server.on("/api/config", HTTP_POST, handleSaveConfig);
     s_server.on("/api/time", HTTP_POST, handleSetTime);
+    s_server.on("/api/clock-network", HTTP_POST, handleSaveClockNetwork);
+    s_server.on("/api/clock-network/forget", HTTP_POST, handleForgetClockNetwork);
     s_server.on("/api/reset", HTTP_POST, handleReset);
     s_server.on("/api/reboot", HTTP_POST, handleReboot);
     s_server.on("/generate_204", HTTP_GET, handleCaptiveRedirect);
@@ -401,6 +467,7 @@ bool start() {
     if (s_active) {
         return true;
     }
+    ClockRecovery::stop();
     WiFi.mode(WIFI_AP);
     const IPAddress apIp(192, 168, 4, 1);
     const IPAddress netmask(255, 255, 255, 0);

@@ -17,6 +17,7 @@
 #include "drivers/m5pm1.h"
 #include "drivers/rtc_rx8130.h"
 #include "drivers/stopwatch_buttons.h"
+#include "net/clock_recovery.h"
 #include "net/web_config.h"
 #include "power/power_manager.h"
 #include "ui/i18n.h"
@@ -116,6 +117,7 @@ void setup() {
     TouchHal::registerLvglTouch(TOUCH_SCROLL_LIMIT, TOUCH_SCROLL_THROW);
 
     ConfigStore::begin();
+    ClockRecovery::begin();
     I18n::begin();
     I18n::setOnChangeCallback(onLanguageChanged);
 
@@ -146,6 +148,7 @@ void loop() {
     WebConfig::update();
     HapticAudio::update();
     StopwatchButtons::update();
+    ClockRecovery::update();
     PowerManager::update(bleNow);
 
     const int64_t nowUs = esp_timer_get_time();

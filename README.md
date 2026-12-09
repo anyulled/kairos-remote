@@ -202,6 +202,12 @@ kairos-remote/
 5. **Pantalla 5 — Sobre mí (QR)**:
    - Muestra **`Kairos Remote v1.1.0`**, código QR nativo (`lv_qrcode`) al perfil configurado (`https://www.linkedin.com/in/anyulled/` por defecto), **`Anyul Rivas`** y **`@anyulled`**.
 
+### Recuperación automática de la fecha y la hora
+
+En **WIFI CONFIG → Automatic Clock Recovery**, guarda una red Wi-Fi de 2,4 GHz con acceso a Internet y la regla de tu zona horaria. Para la España peninsular, usa `CET-1CEST,M3.5.0,M10.5.0/3`. Para UTC, usa `UTC0`.
+
+Si el reloj interno pierde la fecha y hora, Kairos intenta recuperarlas mediante NTP en la red guardada. Apaga el Wi-Fi tras sincronizar o al cabo de 20 segundos. Si la red no está disponible, vuelve a intentarlo a los cinco minutos mientras el dispositivo siga despierto. Puedes usar **Sync RTC Clock from Phone** en cualquier momento desde **WIFI CONFIG**.
+
 ### Control del Modo Stage Glance
 - **Botón rojo superior**: Pulsación corta **activa o desactiva Stage Glance** (pantalla AMOLED `#000000` al brillo configurado mostrando cuenta atrás o fecha/hora `Thu 3 Dec, 17:22`). Doble clic apaga por hardware; mantener `2 s` entra en modo descarga USB.
 - **IMU 6 ejes (`BMI270`)**: Apoyar el reloj **boca abajo** activa Stage Glance automáticamente; darle la vuelta **boca arriba** vuelve a la interfaz completa.
