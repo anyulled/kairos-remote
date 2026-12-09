@@ -1,9 +1,10 @@
 # Agent Instructions
 
 ## Mandatory Git Preflight (Latest Repository Snapshot)
-- **ALWAYS work on the latest repository snapshot.**
-- Before reading, editing, building, or flashing anything in this repository, ALWAYS execute:
-  1. `git fetch --all --prune`
-  2. `git status` and `git branch -vv -a`
-  3. `git log --all --oneline --graph -15` (and check open PRs if applicable) to verify which branch holds the latest work
-  4. `git pull --ff-only` on the active branch so local state is never behind remote commits.
+Before reading, editing, building, or flashing code, pull from `origin/main` into the checkout where the work will happen. This also applies to feature branches and worktrees.
+
+1. Run `git fetch --all --prune`.
+2. Run `git status`, `git branch -vv -a`, and `git log --all --oneline --graph -15`. Check open pull requests when applicable.
+3. If the active branch tracks an upstream other than `origin/main`, update it with `git -c pull.rebase=false pull --ff-only`.
+4. Run `git -c pull.rebase=false pull --ff-only origin main`. If the branches have diverged, integrate the fetched `origin/main` into the active branch while preserving local changes.
+5. Confirm `git merge-base --is-ancestor origin/main HEAD` succeeds before proceeding.
