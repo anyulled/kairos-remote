@@ -139,9 +139,9 @@ void createGlanceOverlay() {
     lv_obj_clear_flag(statusRow, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(statusRow, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(statusRow, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(statusRow, 12, 0);
-    lv_obj_set_style_text_font(statusRow, &lv_font_montserrat_12, 0);
-    lv_obj_set_style_text_color(statusRow, lv_color_hex(0x94A3B8), 0);
+    lv_obj_set_style_pad_column(statusRow, 24, 0);
+    lv_obj_set_style_text_font(statusRow, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_color(statusRow, lv_color_hex(0xE2E8F0), 0);
     lv_obj_align(statusRow, LV_ALIGN_CENTER, 0, 82);
 
     s_glanceBleLbl = lv_label_create(statusRow);
@@ -331,7 +331,7 @@ void updateGlance(bool timerSet, const char *timerStr, const char *dateTimeStr,
         lv_label_set_text(s_glanceBleLbl, bleTxt);
         lv_obj_set_style_text_color(
             s_glanceBleLbl,
-            bleConnected ? lv_color_hex(0x38BDF8) : lv_color_hex(0x64748B),
+            bleConnected ? lv_color_hex(0x38BDF8) : lv_color_hex(0xCBD5E1),
             0);
     }
 #else
