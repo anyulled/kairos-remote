@@ -23,7 +23,8 @@ lv_obj_t *s_bleLabel = nullptr;
 lv_obj_t *s_glanceOverlay = nullptr;
 lv_obj_t *s_glanceTimerLbl = nullptr;
 lv_obj_t *s_glanceClockLbl = nullptr;
-lv_obj_t *s_glanceMetaLbl = nullptr;
+lv_obj_t *s_glanceBleLbl = nullptr;
+lv_obj_t *s_glanceBatteryLbl = nullptr;
 bool s_glanceActive = false;
 #endif
 
@@ -133,11 +134,20 @@ void createGlanceOverlay() {
     lv_obj_set_style_text_color(s_glanceClockLbl, lv_color_hex(0x94A3B8), 0);
     lv_obj_align(s_glanceClockLbl, LV_ALIGN_CENTER, 0, 42);
 
-    s_glanceMetaLbl = lv_label_create(s_glanceOverlay);
-    lv_label_set_text(s_glanceMetaLbl, "");
-    lv_obj_set_style_text_font(s_glanceMetaLbl, &lv_font_montserrat_12, 0);
-    lv_obj_set_style_text_color(s_glanceMetaLbl, lv_color_hex(0x64748B), 0);
-    lv_obj_align(s_glanceMetaLbl, LV_ALIGN_CENTER, 0, 82);
+    lv_obj_t *statusRow = lv_obj_create(s_glanceOverlay);
+    lv_obj_remove_style_all(statusRow);
+    lv_obj_clear_flag(statusRow, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(statusRow, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(statusRow, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(statusRow, 12, 0);
+    lv_obj_set_style_text_font(statusRow, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(statusRow, lv_color_hex(0x94A3B8), 0);
+    lv_obj_align(statusRow, LV_ALIGN_CENTER, 0, 82);
+
+    s_glanceBleLbl = lv_label_create(statusRow);
+    lv_label_set_text(s_glanceBleLbl, "");
+    s_glanceBatteryLbl = lv_label_create(statusRow);
+    lv_label_set_text(s_glanceBatteryLbl, "");
 
     lv_obj_add_flag(s_glanceOverlay, LV_OBJ_FLAG_HIDDEN);
 }
@@ -241,6 +251,13 @@ void updateBattery(uint8_t percent, bool charging) {
     }
     lv_obj_set_style_text_color(s_batLabel, color, 0);
     lv_label_set_text_fmt(s_batLabel, "%s %u%%", batterySymbolFor(percent, charging), percent);
+#if KAIROS_HAS_AMOLED_GLANCE
+    if (s_glanceBatteryLbl) {
+        lv_label_set_text_fmt(s_glanceBatteryLbl, "%s%s %u%%",
+                              batterySymbolFor(percent, false),
+                              charging ? " " LV_SYMBOL_CHARGE : "", percent);
+    }
+#endif
 }
 
 void refreshMuteIcon() {
@@ -309,11 +326,11 @@ void updateGlance(bool timerSet, const char *timerStr, const char *dateTimeStr,
     if (s_glanceClockLbl) {
         lv_label_set_text(s_glanceClockLbl, timerSet && dateTimeStr ? dateTimeStr : "");
     }
-    if (s_glanceMetaLbl) {
+    if (s_glanceBleLbl) {
         const char *bleTxt = bleConnected ? LV_SYMBOL_BLUETOOTH " ON" : LV_SYMBOL_BLUETOOTH " WAIT";
-        lv_label_set_text(s_glanceMetaLbl, bleTxt);
+        lv_label_set_text(s_glanceBleLbl, bleTxt);
         lv_obj_set_style_text_color(
-            s_glanceMetaLbl,
+            s_glanceBleLbl,
             bleConnected ? lv_color_hex(0x38BDF8) : lv_color_hex(0x64748B),
             0);
     }
