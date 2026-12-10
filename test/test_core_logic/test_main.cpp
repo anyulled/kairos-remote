@@ -594,7 +594,7 @@ void test_i18n_and_glance_datetime_formatting(void) {
     TEST_ASSERT_EQUAL_STRING("OVERVIEW", Kairos::stringsFor(Language::EN).stageOverview);
     TEST_ASSERT_EQUAL_STRING("Q&A", Kairos::stringsFor(Language::EN).stageQuestions);
     TEST_ASSERT_EQUAL_STRING("PREGUNTAS", Kairos::stringsFor(Language::ES).stageQuestions);
-    TEST_ASSERT_EQUAL_STRING("PREGUNTAS", Kairos::stringsFor(Language::CA).stageQuestions);
+    TEST_ASSERT_EQUAL_STRING("PREGUNTES", Kairos::stringsFor(Language::CA).stageQuestions);
     TEST_ASSERT_EQUAL_STRING("ENDAVANT", Kairos::stringsFor(Language::CA).navCenter);
 }
 

@@ -99,7 +99,7 @@ inline const UiStrings &stringsFor(Language lang) {
             "DRETA",
             "ENDAVANT",
             "VISTA\nGENERAL",
-            "PREGUNTAS",
+            "PREGUNTES",
             "INICI",
             "PANTALLA\nCOMPLETA",
             "OK",
