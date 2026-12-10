@@ -1,5 +1,6 @@
 """Builds and runs the headless LVGL 8.4 renderer for M5Stack StopWatch C152."""
 
+import argparse
 import subprocess
 import tempfile
 from pathlib import Path
@@ -131,13 +132,20 @@ def compose_timer_states(render_dir: Path, out_path: Path, header_note: str) -> 
 
 
 def main() -> None:
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--test", action="store_true", help="Run the LVGL UI regression checks")
+    args = parser.parse_args()
+    if not args.test:
+        OUT_DIR.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         lvgl_objs = compile_lvgl_c(tmp_path / "lvgl")
 
         dir_c152 = tmp_path / "c152"
         exe_c152 = compile_renderer(dir_c152, lvgl_objs)
+        if args.test:
+            subprocess.check_call([str(exe_c152), "--test"])
+            return
         subprocess.check_call([str(exe_c152), str(dir_c152)])
         m1 = make_circular_badge(dir_c152 / "screen1_nav.ppm", OUT_DIR / "screen1_nav.png")
         m2 = make_circular_badge(dir_c152 / "screen2_stage.ppm", OUT_DIR / "screen2_stage.png")

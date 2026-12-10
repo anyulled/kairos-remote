@@ -62,6 +62,56 @@ void renderTile(uint8_t idx, const char *outPath) {
     printf("Rendered tile %u -> %s\n", idx, outPath);
 }
 
+lv_obj_t *findLabel(lv_obj_t *obj, const char *text) {
+    if (lv_obj_check_type(obj, &lv_label_class) && strcmp(lv_label_get_text(obj), text) == 0) {
+        return obj;
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_cnt(obj); ++i) {
+        if (lv_obj_t *label = findLabel(lv_obj_get_child(obj, i), text)) {
+            return label;
+        }
+    }
+    return nullptr;
+}
+
+bool checkLabel(lv_obj_t *root, const char *text, uint16_t minLineHeight = 0) {
+    lv_obj_update_layout(root);
+    lv_obj_t *label = findLabel(root, text);
+    if (label && lv_obj_is_visible(label) &&
+        lv_obj_get_style_text_font(label, LV_PART_MAIN)->line_height >= minLineHeight) {
+        return true;
+    }
+    fprintf(stderr, "Expected visible label: %s\n", text);
+    return false;
+}
+
+int testStageAndGlance() {
+    UiManager::setActiveTile(1, false);
+    bool passed = checkLabel(UiManager::getTile(1), "Q&A");
+    UiManager::updateBattery(85, true);
+    UiManager::setGlanceMode(true);
+    lv_obj_t *overlayLayer = lv_layer_top();
+    constexpr char dateTime[] = "Thu 3 Dec, 17:22";
+
+    UiManager::updateGlance(false, nullptr, dateTime, false, false, true);
+    passed = checkLabel(overlayLayer, dateTime) && passed;
+    passed = checkLabel(overlayLayer, LV_SYMBOL_BATTERY_FULL " " LV_SYMBOL_CHARGE " 85%") && passed;
+
+    UiManager::updateGlance(true, "10:47", dateTime, false, false, true);
+    passed = checkLabel(overlayLayer, "10:47") && passed;
+    passed = checkLabel(overlayLayer, dateTime, 26) && passed;
+
+    UiManager::updateGlance(true, "10:47", "", false, false, true);
+    passed = checkLabel(overlayLayer, "--:--") && passed;
+
+    UiManager::updateGlance(false, nullptr, "", false, false, true);
+    passed = checkLabel(overlayLayer, "--:--") && passed;
+    if (passed) {
+        puts("Stage and Glance UI checks passed.");
+    }
+    return passed ? 0 : 1;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -88,6 +138,10 @@ int main(int argc, char **argv) {
     ScreenTimer::create(UiManager::getTile(2));
     ScreenDevice::create(UiManager::getTile(3));
     ScreenAbout::create(UiManager::getTile(4));
+
+    if (argc > 1 && strcmp(argv[1], "--test") == 0) {
+        return testStageAndGlance();
+    }
 
     UiManager::updateBleStatus(true);
     UiManager::updateBattery(85, false);

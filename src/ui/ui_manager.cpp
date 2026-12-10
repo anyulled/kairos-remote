@@ -130,8 +130,8 @@ void createGlanceOverlay() {
 
     s_glanceClockLbl = lv_label_create(s_glanceOverlay);
     lv_label_set_text(s_glanceClockLbl, "");
-    lv_obj_set_style_text_font(s_glanceClockLbl, &lv_font_montserrat_18, 0);
-    lv_obj_set_style_text_color(s_glanceClockLbl, lv_color_hex(0x94A3B8), 0);
+    lv_obj_set_style_text_font(s_glanceClockLbl, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_color(s_glanceClockLbl, lv_color_hex(0xE2E8F0), 0);
     lv_obj_align(s_glanceClockLbl, LV_ALIGN_CENTER, 0, 42);
 
     lv_obj_t *statusRow = lv_obj_create(s_glanceOverlay);
@@ -139,10 +139,10 @@ void createGlanceOverlay() {
     lv_obj_clear_flag(statusRow, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(statusRow, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(statusRow, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(statusRow, 12, 0);
-    lv_obj_set_style_text_font(statusRow, &lv_font_montserrat_12, 0);
-    lv_obj_set_style_text_color(statusRow, lv_color_hex(0x94A3B8), 0);
-    lv_obj_align(statusRow, LV_ALIGN_CENTER, 0, 82);
+    lv_obj_set_style_pad_column(statusRow, 24, 0);
+    lv_obj_set_style_text_font(statusRow, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_color(statusRow, lv_color_hex(0xE2E8F0), 0);
+    lv_obj_align(statusRow, LV_ALIGN_CENTER, 0, 96);
 
     s_glanceBleLbl = lv_label_create(statusRow);
     lv_label_set_text(s_glanceBleLbl, "");
@@ -304,9 +304,7 @@ void updateGlance(bool timerSet, const char *timerStr, const char *dateTimeStr,
     }
     if (s_glanceTimerLbl) {
         if (timerSet) {
-            lv_obj_set_style_text_font(s_glanceTimerLbl, &lv_font_montserrat_48, 0);
-            lv_obj_set_style_text_letter_space(s_glanceTimerLbl, 4, 0);
-            lv_obj_align(s_glanceTimerLbl, LV_ALIGN_CENTER, 0, -14);
+            lv_obj_clear_flag(s_glanceTimerLbl, LV_OBJ_FLAG_HIDDEN);
             lv_label_set_text(s_glanceTimerLbl, timerStr ? timerStr : "00:00");
             lv_color_t color = lv_color_hex(0xE2E8F0);
             if (expired) {
@@ -316,22 +314,21 @@ void updateGlance(bool timerSet, const char *timerStr, const char *dateTimeStr,
             }
             lv_obj_set_style_text_color(s_glanceTimerLbl, color, 0);
         } else {
-            lv_obj_set_style_text_font(s_glanceTimerLbl, &lv_font_montserrat_36, 0);
-            lv_obj_set_style_text_letter_space(s_glanceTimerLbl, 0, 0);
-            lv_obj_align(s_glanceTimerLbl, LV_ALIGN_CENTER, 0, 0);
-            lv_label_set_text(s_glanceTimerLbl, (dateTimeStr && dateTimeStr[0] != '\0') ? dateTimeStr : "--:--");
-            lv_obj_set_style_text_color(s_glanceTimerLbl, lv_color_hex(0xE2E8F0), 0);
+            lv_obj_add_flag(s_glanceTimerLbl, LV_OBJ_FLAG_HIDDEN);
         }
     }
     if (s_glanceClockLbl) {
-        lv_label_set_text(s_glanceClockLbl, timerSet && dateTimeStr ? dateTimeStr : "");
+        lv_obj_set_style_text_font(s_glanceClockLbl,
+                                   timerSet ? &lv_font_montserrat_24 : &lv_font_montserrat_36, 0);
+        lv_obj_align(s_glanceClockLbl, LV_ALIGN_CENTER, 0, timerSet ? 42 : 0);
+        lv_label_set_text(s_glanceClockLbl, dateTimeStr && dateTimeStr[0] != '\0' ? dateTimeStr : "--:--");
     }
     if (s_glanceBleLbl) {
         const char *bleTxt = bleConnected ? LV_SYMBOL_BLUETOOTH " ON" : LV_SYMBOL_BLUETOOTH " WAIT";
         lv_label_set_text(s_glanceBleLbl, bleTxt);
         lv_obj_set_style_text_color(
             s_glanceBleLbl,
-            bleConnected ? lv_color_hex(0x38BDF8) : lv_color_hex(0x64748B),
+            bleConnected ? lv_color_hex(0x38BDF8) : lv_color_hex(0xCBD5E1),
             0);
     }
 #else
